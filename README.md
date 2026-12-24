@@ -66,7 +66,33 @@
 
 ## 本地开发
 
-项目正在按阶段搭建。完整启动命令将在基础目录结构、环境变量模板和 Docker Compose 配置提交后补充。
+需要安装 Docker Engine 和 Docker Compose。克隆仓库后，在项目根目录执行：
+
+```bash
+git clone https://github.com/lindacheng532/qianchuan-ai-autopilot.git
+cd qianchuan-ai-autopilot
+docker compose up -d --build
+```
+
+访问地址：
+
+- 管理后台：`http://localhost:8080`
+- API 文档：`http://localhost:8000/docs`
+- 健康检查：`http://localhost:8000/api/v1/health`
+
+首次启动会创建数据库表并写入演示账户、广告计划和默认规则。当前阶段使用 SQLAlchemy 自动建表，后续会补充 Alembic 正式迁移。
+
+## 当前 API
+
+- `GET /api/v1/accounts`：账户列表
+- `GET /api/v1/plans`：广告计划列表
+- `GET /api/v1/rules`：规则列表
+- `POST /api/v1/rules`：新建规则
+- `PUT /api/v1/rules/{rule_id}`：修改规则
+- `POST /api/v1/monitor/run-once`：手动执行一次规则检查
+- `GET /api/v1/alerts`：告警列表
+
+规则检查当前只创建告警，不会暂停任何广告计划。
 
 预计本地依赖：
 
