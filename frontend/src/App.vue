@@ -37,7 +37,8 @@ const runningPlans = () => plans.value.filter(p => p.status === 'RUNNING').lengt
 const openAlerts = () => alerts.value.filter(a => a.status === 'OPEN').length
 const money = (value: string) => Number(value).toFixed(2)
 const roiText = (value: string) => Number(value).toFixed(2)
-const operatorText = (value: string) => ({ LT: '<', LTE: '≤', GT: '>', GTE: '≥' }[value] || value)
+const operatorLabels: Record<string, string> = { LT: '<', LTE: '≤', GT: '>', GTE: '≥' }
+const operatorText = (value: string) => operatorLabels[value] || value
 
 async function loadDashboard() {
   loading.value = true
