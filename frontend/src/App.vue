@@ -6,19 +6,38 @@ import { ElMessage } from 'element-plus'
 type Account = { id: number; account_id: string; account_name: string; status: string; is_mock: boolean }
 type Plan = { id: number; account_id: number; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string }
 type Alert = { id: number; plan_id: string; level: string; title: string; message: string; status: string; created_at: string }
+type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number }
 
 const apiStatus = ref('检测中')
 const loading = ref(false)
 const monitorLoading = ref(false)
+const savingRule = ref(false)
 const accounts = ref<Account[]>([])
 const plans = ref<Plan[]>([])
 const alerts = ref<Alert[]>([])
-const rules = ref<any[]>([])
+const rules = ref<Rule[]>([])
+const dialogVisible = ref(false)
+const editingRuleId = ref<number | null>(null)
+const ruleForm = ref({
+  name: 'ROI 止损规则',
+  interval_minutes: 10,
+  stat_window: 'TODAY',
+  min_spend: 100,
+  roi_operator: 'LT',
+  roi_threshold: 1.5,
+  action_type: 'PAUSE',
+  enabled: true,
+  auto_execute: false,
+  data_max_age_minutes: 30,
+  cooldown_minutes: 60,
+  priority: 100,
+})
 
 const runningPlans = () => plans.value.filter(p => p.status === 'RUNNING').length
 const openAlerts = () => alerts.value.filter(a => a.status === 'OPEN').length
 const money = (value: string) => Number(value).toFixed(2)
 const roiText = (value: string) => Number(value).toFixed(2)
+const operatorText = (value: string) => ({ LT: '<', LTE: '≤', GT: '>', GTE: '≥' }[value] || value)
 
 async function loadDashboard() {
   loading.value = true
@@ -56,6 +75,59 @@ async function runMonitor() {
   }
 }
 
+function openRuleDialog(rule?: Rule) {
+  editingRuleId.value = rule?.id ?? null
+  ruleForm.value = rule ? {
+    name: rule.name,
+    interval_minutes: rule.interval_minutes,
+    stat_window: rule.stat_window,
+    min_spend: Number(rule.min_spend),
+    roi_operator: rule.roi_operator,
+    roi_threshold: Number(rule.roi_threshold),
+    action_type: rule.action_type,
+    enabled: rule.enabled,
+    auto_execute: false,
+    data_max_age_minutes: rule.data_max_age_minutes,
+    cooldown_minutes: rule.cooldown_minutes,
+    priority: rule.priority,
+  } : {
+    name: 'ROI 止损规则',
+    interval_minutes: 10,
+    stat_window: 'TODAY',
+    min_spend: 100,
+    roi_operator: 'LT',
+    roi_threshold: 1.5,
+    action_type: 'PAUSE',
+    enabled: true,
+    auto_execute: false,
+    data_max_age_minutes: 30,
+    cooldown_minutes: 60,
+    priority: 100,
+  }
+  dialogVisible.value = true
+}
+
+async function saveRule() {
+  savingRule.value = true
+  try {
+    // UI deliberately forces auto_execute off until approval and execution safeguards are implemented.
+    const payload = { ...ruleForm.value, auto_execute: false }
+    if (editingRuleId.value) {
+      await axios.put(`/api/v1/rules/${editingRuleId.value}`, payload)
+      ElMessage.success('规则已更新')
+    } else {
+      await axios.post('/api/v1/rules', payload)
+      ElMessage.success('规则已创建')
+    }
+    dialogVisible.value = false
+    await loadDashboard()
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '保存规则失败')
+  } finally {
+    savingRule.value = false
+  }
+}
+
 onMounted(loadDashboard)
 </script>
 
@@ -68,8 +140,8 @@ onMounted(loadDashboard)
         <el-menu-item index="1">投放驾驶舱</el-menu-item>
         <el-menu-item index="2" disabled>广告账户</el-menu-item>
         <el-menu-item index="3" disabled>广告计划</el-menu-item>
-        <el-menu-item index="4" disabled>规则管理</el-menu-item>
-        <el-menu-item index="5" disabled>异常告警</el-menu-item>
+        <el-menu-item index="4" disabled>规则管理（下方）</el-menu-item>
+        <el-menu-item index="5" disabled>异常告警（下方）</el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>
@@ -134,6 +206,27 @@ onMounted(loadDashboard)
         </el-card>
 
         <el-card class="section-card" shadow="never">
+          <template #header>
+            <div class="section-header">
+              <div class="section-title">规则管理中心</div>
+              <el-button type="primary" @click="openRuleDialog()">新建规则</el-button>
+            </div>
+          </template>
+          <el-table :data="rules" stripe>
+            <el-table-column prop="name" label="规则名称" min-width="160" />
+            <el-table-column label="轮巡间隔" width="100"><template #default="scope">{{ scope.row.interval_minutes }} 分钟</template></el-table-column>
+            <el-table-column label="统计周期" width="110"><template #default="scope">{{ scope.row.stat_window === 'TODAY' ? '当天累计' : scope.row.stat_window }}</template></el-table-column>
+            <el-table-column label="最低消耗" width="110"><template #default="scope">¥{{ money(scope.row.min_spend) }}</template></el-table-column>
+            <el-table-column label="ROI 条件" width="120"><template #default="scope">{{ operatorText(scope.row.roi_operator) }} {{ roiText(scope.row.roi_threshold) }}</template></el-table-column>
+            <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.enabled ? 'success' : 'info'">{{ scope.row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
+            <el-table-column label="自动执行" width="110"><template #default><el-tag type="warning">关闭</el-tag></template></el-table-column>
+            <el-table-column label="版本" width="75"><template #default="scope">v{{ scope.row.version }}</template></el-table-column>
+            <el-table-column label="操作" width="90" fixed="right"><template #default="scope"><el-button link type="primary" @click="openRuleDialog(scope.row)">编辑</el-button></template></el-table-column>
+          </el-table>
+          <p class="table-tip">当前所有规则只生成告警。自动执行开关被强制关闭，规则编辑不会触发真实广告操作。</p>
+        </el-card>
+
+        <el-card class="section-card" shadow="never">
           <template #header><div class="section-title">异常告警</div></template>
           <el-empty v-if="alerts.length === 0" description="暂无告警，点击“立即执行一轮检查”进行规则检查" />
           <el-table v-else :data="alerts" stripe>
@@ -147,6 +240,34 @@ onMounted(loadDashboard)
       </el-main>
     </el-container>
   </el-container>
+
+  <el-dialog v-model="dialogVisible" :title="editingRuleId ? '编辑监控规则' : '新建监控规则'" width="620px">
+    <el-form :model="ruleForm" label-width="125px">
+      <el-form-item label="规则名称"><el-input v-model="ruleForm.name" maxlength="128" /></el-form-item>
+      <el-form-item label="轮巡间隔"><el-input-number v-model="ruleForm.interval_minutes" :min="1" :max="1440" /><span class="unit">分钟</span></el-form-item>
+      <el-form-item label="统计周期"><el-select v-model="ruleForm.stat_window"><el-option label="当天累计" value="TODAY" /></el-select></el-form-item>
+      <el-form-item label="最低消耗"><el-input-number v-model="ruleForm.min_spend" :min="0" :precision="2" :step="10" /><span class="unit">元</span></el-form-item>
+      <el-form-item label="ROI 判断条件">
+        <el-select v-model="ruleForm.roi_operator" class="operator-select">
+          <el-option label="小于（<）" value="LT" />
+          <el-option label="小于等于（≤）" value="LTE" />
+          <el-option label="大于（>）" value="GT" />
+          <el-option label="大于等于（≥）" value="GTE" />
+        </el-select>
+        <el-input-number v-model="ruleForm.roi_threshold" :min="0" :precision="2" :step="0.1" />
+      </el-form-item>
+      <el-form-item label="触发动作"><el-tag type="warning">暂停计划（当前仅告警）</el-tag></el-form-item>
+      <el-form-item label="数据最大时效"><el-input-number v-model="ruleForm.data_max_age_minutes" :min="1" :max="1440" /><span class="unit">分钟，超时只告警</span></el-form-item>
+      <el-form-item label="冷却时间"><el-input-number v-model="ruleForm.cooldown_minutes" :min="0" :max="10080" /><span class="unit">分钟</span></el-form-item>
+      <el-form-item label="优先级"><el-input-number v-model="ruleForm.priority" :min="1" :max="10000" /></el-form-item>
+      <el-form-item label="启用规则"><el-switch v-model="ruleForm.enabled" /></el-form-item>
+      <el-form-item label="自动执行"><el-switch :model-value="false" disabled /><span class="unit">开发阶段强制关闭</span></el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="dialogVisible = false">取消</el-button>
+      <el-button type="primary" :loading="savingRule" @click="saveRule">保存规则</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style>
@@ -170,6 +291,10 @@ body { margin: 0; font-family: Inter, "Microsoft YaHei", sans-serif; color: #202
 .metric { margin-top: 12px; font-size: 25px; font-weight: 700; }
 .section-card { margin-bottom: 18px; }
 .section-title { font-weight: 650; }
+.section-header { display: flex; align-items: center; justify-content: space-between; }
+.table-tip { color: #8b96a7; font-size: 12px; margin: 12px 0 0; }
+.unit { color: #8b96a7; margin-left: 10px; font-size: 12px; }
+.operator-select { width: 165px; margin-right: 10px; }
 .danger { color: #e45656; }
 .footnote { color: #8b96a7; font-size: 12px; padding: 4px 2px 20px; }
 @media (max-width: 900px) {
