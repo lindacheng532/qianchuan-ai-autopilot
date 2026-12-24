@@ -2,8 +2,10 @@ services:
   backend:
     build: ./backend
     container_name: qianchuan-backend
-    env_file:
-      - .env
+    environment:
+      DATABASE_URL: mysql+pymysql://autopilot:${MYSQL_PASSWORD:-autopilot_dev_password}@mysql:3306/qianchuan_autopilot
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
     ports:
       - "8000:8000"
     depends_on:
