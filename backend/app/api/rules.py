@@ -20,6 +20,8 @@ def create_rule(payload: RuleCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail="roi_operator 仅支持 LT/LTE/GT/GTE")
     if payload.action_type != "PAUSE":
         raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 告警动作")
+    if payload.auto_execute:
+        raise HTTPException(status_code=422, detail="当前开发阶段禁止开启自动执行")
     rule = MonitorRule(**payload.model_dump())
     db.add(rule)
     db.commit()
@@ -36,6 +38,8 @@ def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)
         raise HTTPException(status_code=422, detail="roi_operator 仅支持 LT/LTE/GT/GTE")
     if payload.action_type != "PAUSE":
         raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 告警动作")
+    if payload.auto_execute:
+        raise HTTPException(status_code=422, detail="当前开发阶段禁止开启自动执行")
     for key, value in payload.model_dump().items():
         setattr(rule, key, value)
     rule.version += 1
