@@ -10,16 +10,13 @@ from app.api.monitor import router as monitor_router
 from app.api.plans import router as plans_router
 from app.api.rules import router as rules_router
 from app.core.config import settings
-from app.db.base import Base
-from app.db.session import SessionLocal, engine
-from app import models  # noqa: F401 - registers SQLAlchemy models
+from app.db.session import SessionLocal
 from app.services.seed import seed_demo_data
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Development bootstrap. Alembic migrations will replace create_all in a later step.
-    Base.metadata.create_all(bind=engine)
+    # Schema changes are applied by the one-shot Alembic migration service before app startup.
     db = SessionLocal()
     try:
         seed_demo_data(db)
@@ -30,7 +27,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.2.0",
+    version="0.3.0",
     description="个人自用的千川广告计划监控与辅助决策系统（开发阶段使用 Mock 数据）",
     lifespan=lifespan,
 )
