@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -26,6 +26,8 @@ const activeSection = ref('overview')
 const planAccountFilter = ref<number | ''>('')
 const planStatusFilter = ref('ALL')
 const alertStatusFilter = ref('OPEN')
+const alertCurrentPage = ref(1)
+const alertPageSize = ref(10)
 const ruleForm = ref({
   name: 'ROI 止损规则', interval_minutes: 10, stat_window: 'TODAY',
   min_spend: 100, roi_operator: 'LT', roi_threshold: 1.5, action_type: 'PAUSE',
@@ -40,6 +42,10 @@ const filteredPlans = computed(() => plans.value.filter(p =>
   (planStatusFilter.value === 'ALL' || p.status === planStatusFilter.value)
 ))
 const filteredAlerts = computed(() => alerts.value.filter(a => alertStatusFilter.value === 'ALL' || a.status === alertStatusFilter.value))
+const pagedAlerts = computed(() => {
+  const start = (alertCurrentPage.value - 1) * alertPageSize.value
+  return filteredAlerts.value.slice(start, start + alertPageSize.value)
+})
 const availableRulePlans = computed(() => plans.value.filter(p =>
   ruleForm.value.account_ids.length === 0 || ruleForm.value.account_ids.includes(p.account_id)
 ))
@@ -163,8 +169,9 @@ async function saveMockData() {
 
 function goTo(section: string) {
   activeSection.value = section
-  document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
+watch([alertStatusFilter, alerts], () => { alertCurrentPage.value = 1 })
 function onRuleAccountsChange(ids: number[]) {
   ruleForm.value.account_ids = ids
   if (ids.length) {
@@ -188,7 +195,7 @@ onMounted(() => loadDashboard())
     </header>
 
     <main v-loading="loading" class="main-content">
-      <section id="overview" class="hero-section">
+      <section v-if="activeSection === 'overview'" id="overview" class="hero-section">
         <div class="eyebrow">QIANCHUAN · PERSONAL CONSOLE</div>
         <div class="hero-heading">
           <div><h1>让每一笔投放，<br>都清晰可控。</h1><p class="hero-copy">多账户统一监控，及时发现异常，把决策权留在自己手中。</p></div>
@@ -205,7 +212,7 @@ onMounted(() => loadDashboard())
         </div>
       </section>
 
-      <section id="plans" class="content-section">
+      <section v-if="activeSection === 'plans'" id="plans" class="content-section">
         <div class="section-heading"><div><div class="eyebrow">CAMPAIGN MONITORING</div><h2>广告计划</h2><p>快速查看各账户计划状态、消耗与 ROI 表现。</p></div><span class="section-count">{{ filteredPlans.length }} 个计划</span></div>
         <div class="filter-bar">
           <el-select v-model="planAccountFilter" placeholder="全部账户" clearable class="filter-select"><el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" /></el-select>
@@ -225,7 +232,7 @@ onMounted(() => loadDashboard())
         </div>
       </section>
 
-      <section id="rules" class="content-section">
+      <section v-if="activeSection === 'rules'" id="rules" class="content-section">
         <div class="section-heading"><div><div class="eyebrow">AUTOMATION RULES</div><h2>监控规则</h2><p>按账户或计划指定监控范围，每条规则独立配置阈值和频率。</p></div><el-button type="primary" size="large" @click="openRuleDialog()">＋ 新建规则</el-button></div>
         <div class="rule-grid">
           <article v-for="rule in rules" :key="rule.id" class="rule-card">
@@ -239,11 +246,11 @@ onMounted(() => loadDashboard())
         </div>
       </section>
 
-      <section id="alerts" class="content-section alerts-section">
+      <section v-if="activeSection === 'alerts'" id="alerts" class="content-section alerts-section">
         <div class="section-heading"><div><div class="eyebrow">ATTENTION CENTER</div><h2>异常告警</h2><p>先确认，再处理；所有状态变更都会留下操作记录。</p></div><span class="alert-counter">{{ openAlerts }} 条待处理</span></div>
         <div class="filter-bar"><el-segmented v-model="alertStatusFilter" :options="[{label:'待处理',value:'OPEN'},{label:'已确认',value:'ACKNOWLEDGED'},{label:'已关闭',value:'RESOLVED'},{label:'全部',value:'ALL'}]" /></div>
         <div class="table-card">
-          <el-table :data="filteredAlerts" stripe empty-text="当前筛选下没有告警">
+          <el-table :data="pagedAlerts" stripe empty-text="当前筛选下没有告警">
             <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><strong>{{ scope.row.title }}</strong><span>{{ scope.row.message }}</span></div></template></el-table-column>
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
             <el-table-column label="状态" width="105"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'" effect="light" round>{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
@@ -251,8 +258,18 @@ onMounted(() => loadDashboard())
             <el-table-column label="操作" width="150" fixed="right"><template #default="scope"><div class="alert-actions"><el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button><el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button></div></template></el-table-column>
           </el-table>
         </div>
+        <div class="pagination-wrap">
+          <el-pagination
+            v-model:current-page="alertCurrentPage"
+            v-model:page-size="alertPageSize"
+            :page-sizes="[10, 20, 50]"
+            :total="filteredAlerts.length"
+            layout="total, sizes, prev, pager, next, jumper"
+            background
+          />
+        </div>
       </section>
-      <footer class="footer"><span>千川 AutoPilot</span><span>安全优先 · 当前仅使用本地 Mock 数据</span></footer>
+      <footer v-if="activeSection === 'overview'" class="footer"><span>千川 AutoPilot</span><span>安全优先 · 当前仅使用本地 Mock 数据</span></footer>
     </main>
 
     <el-dialog v-model="dialogVisible" :title="editingRuleId ? '编辑监控规则' : '创建监控规则'" width="680px" class="rule-dialog" destroy-on-close>
