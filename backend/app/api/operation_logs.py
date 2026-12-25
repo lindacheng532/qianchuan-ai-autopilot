@@ -1,7 +1,7 @@
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -26,7 +26,7 @@ def list_operation_logs(
         .join(AdvertiserAccount, AdvertiserAccount.id == OperationLog.account_id)
         .order_by(OperationLog.created_at.desc(), OperationLog.id.desc())
     )
-    count_query = select(OperationLog.id)
+    count_query = select(func.count(OperationLog.id))
     if account_id is not None:
         query = query.where(OperationLog.account_id == account_id)
         count_query = count_query.where(OperationLog.account_id == account_id)
@@ -40,7 +40,7 @@ def list_operation_logs(
         query = query.where(OperationLog.result == result.strip().upper())
         count_query = count_query.where(OperationLog.result == result.strip().upper())
 
-    total = len(db.scalars(count_query).all())
+    total = db.scalar(count_query) or 0
     rows = db.execute(query.offset((page - 1) * page_size).limit(page_size)).all()
     items = []
     for log, account_name in rows:
