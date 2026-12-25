@@ -69,7 +69,16 @@ const planScopeText = (rule: Rule) => rule.ad_plan_ids?.length
   ? `指定 ${rule.ad_plan_ids.length} 个计划`
   : rule.account_ids?.length ? `指定 ${rule.account_ids.length} 个账户` : '全部账户 / 计划'
 const alertStatusLabel = (status: string) => status === 'OPEN' ? '待处理' : status === 'ACKNOWLEDGED' ? '已确认' : status === 'RESOLVED' ? '已关闭' : status
-const formatTime = (value: string) => new Date(value).toLocaleString('zh-CN', { hour12: false })
+const formatTime = (value: string) => {
+  if (!value) return '—'
+  // MySQL DATETIME is stored as UTC without a timezone suffix; parse it as UTC,
+  // then let the browser display it in the user's local timezone.
+  const normalized = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(value)
+    ? value
+    : value.replace(' ', 'T') + 'Z'
+  const date = new Date(normalized)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
 
 async function loadDashboard(silent = false) {
   if (!silent) loading.value = true
@@ -114,6 +123,12 @@ function isAlertSelectable(row: Alert): boolean {
 
 async function batchUpdateAlerts(action: 'acknowledge' | 'resolve') {
   if (!selectedAlertIds.value.length) return
+  if (action === 'acknowledge' && selectedAlertIds.value.some(id =>
+    !alerts.value.some(alert => alert.id === id && alert.status === 'OPEN')
+  )) {
+    ElMessage.warning('只能批量确认待处理告警，请取消已确认或已关闭的告警')
+    return
+  }
   try {
     if (action === 'resolve') {
       await ElMessageBox.confirm(`确定关闭选中的 ${selectedAlertIds.value.length} 条告警吗？`, '批量关闭告警', {
@@ -311,7 +326,7 @@ onMounted(() => loadDashboard())
         <div class="batch-toolbar">
           <span>已选择 {{ selectedAlertIds.length }} 条</span>
           <div>
-            <el-button size="small" :disabled="!selectedAlertIds.length || batchLoading" :loading="batchLoading" @click="batchUpdateAlerts('acknowledge')">批量确认</el-button>
+            <el-button size="small" :disabled="!selectedAlertIds.length || selectedAlertIds.some(id => !alerts.some(alert => alert.id === id && alert.status === 'OPEN')) || batchLoading" :loading="batchLoading" @click="batchUpdateAlerts('acknowledge')">批量确认</el-button>
             <el-button size="small" type="danger" plain :disabled="!selectedAlertIds.length || batchLoading" :loading="batchLoading" @click="batchUpdateAlerts('resolve')">批量关闭</el-button>
           </div>
         </div>
