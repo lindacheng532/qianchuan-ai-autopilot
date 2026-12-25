@@ -17,10 +17,13 @@ def _alert_exists(db: Session, plan_id: str, rule_id: int, title: str) -> bool:
     ) is not None
 
 
-def evaluate_enabled_rules(db: Session) -> dict:
-    rules = db.scalars(
-        select(MonitorRule).where(MonitorRule.enabled.is_(True)).order_by(MonitorRule.priority.asc())
-    ).all()
+def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> dict:
+    rule_query = select(MonitorRule).where(MonitorRule.enabled.is_(True))
+    if rule_ids is not None:
+        if not rule_ids:
+            return {"plans_checked": 0, "alerts_created": 0, "stale_data_skipped": 0, "execution_mode": "ALERT_ONLY"}
+        rule_query = rule_query.where(MonitorRule.id.in_(rule_ids))
+    rules = db.scalars(rule_query.order_by(MonitorRule.priority.asc())).all()
     plans = db.scalars(select(AdPlan)).all()
     checked = 0
     alerts_created = 0
