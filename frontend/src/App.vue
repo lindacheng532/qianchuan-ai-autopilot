@@ -174,10 +174,13 @@ function goTo(section: string) {
 watch([alertStatusFilter, alerts], () => { alertCurrentPage.value = 1 })
 function onRuleAccountsChange(ids: number[]) {
   ruleForm.value.account_ids = ids
-  if (ids.length) {
-    const allowed = new Set(plans.value.filter(p => ids.includes(p.account_id)).map(p => p.id))
-    ruleForm.value.ad_plan_ids = ruleForm.value.ad_plan_ids.filter(id => allowed.has(id))
+  if (!ids.length) {
+    // Clearing the account selection explicitly means all accounts and all plans.
+    ruleForm.value.ad_plan_ids = []
+    return
   }
+  const allowed = new Set(plans.value.filter(p => ids.includes(p.account_id)).map(p => p.id))
+  ruleForm.value.ad_plan_ids = ruleForm.value.ad_plan_ids.filter(id => allowed.has(id))
 }
 onMounted(() => loadDashboard())
 </script>
@@ -258,15 +261,23 @@ onMounted(() => loadDashboard())
             <el-table-column label="操作" width="150" fixed="right"><template #default="scope"><div class="alert-actions"><el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button><el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button></div></template></el-table-column>
           </el-table>
         </div>
-        <div class="pagination-wrap">
-          <el-pagination
-            v-model:current-page="alertCurrentPage"
-            v-model:page-size="alertPageSize"
-            :page-sizes="[10, 20, 50]"
-            :total="filteredAlerts.length"
-            layout="total, sizes, prev, pager, next, jumper"
-            background
-          />
+        <div v-if="filteredAlerts.length" class="pagination-wrap">
+          <span class="pagination-total">共 {{ filteredAlerts.length }} 条记录</span>
+          <div class="pagination-controls">
+            <el-pagination
+              v-model:current-page="alertCurrentPage"
+              :page-size="alertPageSize"
+              :total="filteredAlerts.length"
+              :pager-count="5"
+              layout="prev, pager, next"
+              hide-on-single-page
+            />
+            <el-select v-model="alertPageSize" class="pagination-size" size="small" aria-label="每页条数">
+              <el-option :value="10" label="10 条/页" />
+              <el-option :value="20" label="20 条/页" />
+              <el-option :value="50" label="50 条/页" />
+            </el-select>
+          </div>
         </div>
       </section>
       <footer v-if="activeSection === 'overview'" class="footer"><span>千川 AutoPilot</span><span>安全优先 · 当前仅使用本地 Mock 数据</span></footer>
@@ -277,7 +288,7 @@ onMounted(() => loadDashboard())
       <el-form :model="ruleForm" label-position="top" class="rule-form">
         <el-form-item label="规则名称"><el-input v-model="ruleForm.name" maxlength="128" placeholder="例如：主账户 ROI 止损" /></el-form-item>
         <div class="form-two-col">
-          <el-form-item label="监控账户"><el-select :model-value="ruleForm.account_ids" multiple clearable collapse-tags collapse-tags-tooltip placeholder="不选则监控全部账户" @update:model-value="onRuleAccountsChange"><el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" /></el-select><small>留空表示全部账户。</small></el-form-item>
+          <el-form-item label="监控账户"><el-select :model-value="ruleForm.account_ids" multiple clearable collapse-tags collapse-tags-tooltip placeholder="全部账户" @update:model-value="onRuleAccountsChange"><el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" /></el-select><small v-if="ruleForm.account_ids.length">已选择 {{ ruleForm.account_ids.length }} 个账户；点击输入框中的 × 清空，将切换为全部账户。</small><small v-else class="scope-all-hint">当前范围：全部账户。选择账户可缩小监控范围。</small></el-form-item>
           <el-form-item label="指定计划"><el-select v-model="ruleForm.ad_plan_ids" multiple clearable collapse-tags collapse-tags-tooltip placeholder="不选则监控所选账户全部计划"><el-option v-for="plan in availableRulePlans" :key="plan.id" :label="`${plan.plan_name}（${plan.plan_id}）`" :value="plan.id" /></el-select><small>可选；留空表示所选账户下全部计划。</small></el-form-item>
         </div>
         <div class="form-two-col">
@@ -412,6 +423,25 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
 .safety-icon { display: grid; place-items: center; flex: 0 0 23px; height: 23px; border-radius: 50%; background: #d8f2e1; color: #168447; font-size: 13px; font-weight: 700; }
 .safety-callout strong { color: #216b42; font-size: 12px; }
 .safety-callout p { margin: 4px 0 0; color: #62816d; font-size: 11px; line-height: 1.6; }
+
+.pagination-wrap { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 16px 2px 0; padding: 12px 15px; border: 1px solid rgba(0,0,0,.045); border-radius: 16px; background: rgba(255,255,255,.82); box-shadow: 0 4px 18px rgba(0,0,0,.025); }
+.pagination-total { color: #86868b; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pagination-controls { display: flex; align-items: center; gap: 14px; }
+.pagination-controls .el-pagination { --el-pagination-button-bg-color: #f5f5f7; --el-pagination-hover-color: #0071e3; --el-pagination-button-color: #424245; --el-pagination-button-disabled-bg-color: #f7f7f8; gap: 5px; }
+.pagination-controls .el-pagination button, .pagination-controls .el-pager li { min-width: 29px; height: 29px; border-radius: 10px !important; font-size: 11px; }
+.pagination-controls .el-pager li.is-active { color: #fff !important; background: #0071e3 !important; font-weight: 600; }
+.pagination-size { width: 94px; }
+.pagination-size .el-select__wrapper { min-height: 29px; border-radius: 10px; box-shadow: none; background: #f5f5f7; }
+.scope-all-hint { color: #0071e3 !important; }
+.content-section { padding-top: 42px; }
+.table-card { padding: 3px 10px 6px; border-radius: 20px; }
+.el-table th.el-table__cell { height: 42px; }
+.el-table td.el-table__cell { height: 52px; }
+.el-table__inner-wrapper:before { display: none; }
+.el-button, .el-select__wrapper, .el-input__wrapper { transition: all .18s ease; }
+.el-select__wrapper, .el-input__wrapper { border-radius: 11px; }
+.el-button--primary { box-shadow: 0 3px 9px rgba(0,113,227,.15); }
+
 .el-dialog { border-radius: 20px !important; overflow: hidden; }
 .el-dialog__header { padding: 23px 25px 10px !important; }
 .el-dialog__title { font-size: 19px; font-weight: 650; }
@@ -456,6 +486,10 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
   .filter-bar { align-items: stretch; flex-direction: column; }
   .filter-select { width: 100%; }
   .table-card { padding: 3px 5px; border-radius: 14px; }
+  .pagination-wrap { align-items: flex-start; flex-direction: column; gap: 10px; padding: 11px 12px; border-radius: 13px; }
+  .pagination-controls { width: 100%; justify-content: space-between; gap: 8px; }
+  .pagination-controls .el-pagination { padding: 0; }
+  .pagination-size { width: 86px; }
   .rule-grid { grid-template-columns: 1fr; }
   .rule-card { padding: 18px; }
   .footer { flex-direction: column; gap: 7px; margin-top: 42px; }
