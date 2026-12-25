@@ -200,13 +200,7 @@ onMounted(loadDashboard)
             <el-table-column prop="account_id" label="账户 ID" min-width="150" />
             <el-table-column prop="account_name" label="账户名称" min-width="160" />
             <el-table-column label="数据来源" width="110"><template #default><el-tag type="info">Mock</el-tag></template></el-table-column>
-            <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'">{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="150" fixed="right">
-              <template #default="scope">
-                <el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button>
-                <el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button>
-              </template>
-            </el-table-column>
+            <el-table-column prop="status" label="状态" width="100" />
           </el-table>
         </el-card>
 
@@ -259,7 +253,13 @@ onMounted(loadDashboard)
             <el-table-column prop="title" label="告警标题" min-width="210" />
             <el-table-column prop="plan_id" label="计划 ID" width="130" />
             <el-table-column prop="message" label="触发详情" min-width="360" />
-            <el-table-column prop="status" label="状态" width="100" />
+            <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'">{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
+            <el-table-column label="操作" width="150" fixed="right">
+              <template #default="scope">
+                <el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button>
+                <el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </el-card>
         <div class="footnote">安全模式：当前仅生成告警，不会暂停、修改或恢复任何真实广告计划。</div>
