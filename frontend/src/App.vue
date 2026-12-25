@@ -32,6 +32,7 @@ const alertKeyword = ref('')
 const alertLevelFilter = ref('ALL')
 const selectedAlertIds = ref<number[]>([])
 const selectedAlert = ref<Alert | null>(null)
+const alertTableRef = ref<any>(null)
 const alertDetailVisible = ref(false)
 const batchLoading = ref(false)
 const ruleForm = ref({
@@ -120,6 +121,7 @@ async function batchUpdateAlerts(action: 'acknowledge' | 'resolve') {
       alert_ids: selectedAlertIds.value, action,
     })
     selectedAlertIds.value = []
+    alertTableRef.value?.clearSelection()
     ElMessage.success(`批量处理完成：更新 ${result.data.updated} 条，未变化 ${result.data.unchanged} 条`)
     await loadDashboard(true)
   } catch (error: any) {
@@ -136,7 +138,8 @@ async function updateAlert(alert: Alert, action: 'acknowledge' | 'resolve') {
         confirmButtonText: '确认关闭', cancelButtonText: '再想想', type: 'warning',
       })
     }
-    await axios.post(`/api/v1/alerts/${alert.id}/${action}`)
+    const response = await axios.post(`/api/v1/alerts/${alert.id}/${action}`)
+    if (selectedAlert.value?.id === alert.id) selectedAlert.value = response.data
     ElMessage.success(action === 'acknowledge' ? '已确认，告警仍保留在记录中' : '告警已关闭')
     await loadDashboard(true)
   } catch (error: any) {
@@ -212,7 +215,7 @@ function goTo(section: string) {
   activeSection.value = section
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
-watch([alertStatusFilter, alertLevelFilter, alertKeyword, alerts], () => { alertCurrentPage.value = 1; selectedAlertIds.value = [] })
+watch([alertStatusFilter, alertLevelFilter, alertKeyword, alerts], () => { alertCurrentPage.value = 1; selectedAlertIds.value = []; alertTableRef.value?.clearSelection() })
 function onRuleAccountsChange(ids: number[]) {
   ruleForm.value.account_ids = ids
   if (!ids.length) {
@@ -309,7 +312,7 @@ onMounted(() => loadDashboard())
           </div>
         </div>
         <div class="table-card">
-          <el-table :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
+          <el-table ref="alertTableRef" :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
             <el-table-column type="selection" width="46" :selectable="row => row.status !== 'RESOLVED'" />
             <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><el-button class="alert-title-button" link type="primary" @click="openAlertDetail(scope.row)">{{ scope.row.title }}</el-button><span>{{ scope.row.message }}</span></div></template></el-table-column>
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
@@ -640,6 +643,11 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
   .pagination-controls { width: 100%; justify-content: space-between; gap: 8px; }
   .pagination-controls .el-pagination { padding: 0; }
   .pagination-size { width: 86px; }
+  .alert-filter-tools { width: 100%; }
+  .alert-search { flex: 1; min-width: 0; }
+  .alert-level-filter { flex: 0 0 108px; }
+  .batch-toolbar { align-items: flex-start; gap: 9px; flex-direction: column; }
+  .alert-detail-grid { grid-template-columns: 1fr; gap: 13px; }
   .rule-grid { grid-template-columns: 1fr; }
   .rule-card { padding: 18px; }
   .footer { flex-direction: column; gap: 7px; margin-top: 42px; }
