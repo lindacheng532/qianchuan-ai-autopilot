@@ -1,3 +1,5 @@
+from datetime import timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,7 +21,7 @@ def _serialize(row: AlertEvent) -> dict:
         "title": row.title,
         "message": row.message,
         "status": row.status,
-        "created_at": row.created_at,
+        "created_at": row.created_at.replace(tzinfo=timezone.utc) if row.created_at and row.created_at.tzinfo is None else row.created_at,
     }
 
 
@@ -99,7 +101,7 @@ def batch_transition_alerts(payload: AlertBatchUpdate, db: Session = Depends(get
         db.rollback()
         raise HTTPException(status_code=404, detail="部分告警不存在，请刷新列表后重试")
 
-    allowed = {"ACKNOWLEDGED": {"OPEN", "ACKNOWLEDGED"}, "RESOLVED": {"OPEN", "ACKNOWLEDGED", "RESOLVED"}}
+    allowed = {"ACKNOWLEDGED": {"OPEN"}, "RESOLVED": {"OPEN", "ACKNOWLEDGED", "RESOLVED"}}
     invalid = [row.id for row in rows if row.status not in allowed[target_status]]
     if invalid:
         db.rollback()
