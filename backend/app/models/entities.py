@@ -59,6 +59,9 @@ class MonitorRule(Base):
     priority: Mapped[int] = mapped_column(Integer, default=100)
     version: Mapped[int] = mapped_column(Integer, default=1)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Empty scope means all accounts/plans; values are internal database IDs.
+    account_ids: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
+    ad_plan_ids: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
