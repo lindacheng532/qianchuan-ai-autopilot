@@ -5,21 +5,21 @@
 - [x] 创建仓库 README
 - [x] 初始化 FastAPI 服务入口与健康检查
 - [x] 初始化 Vue 3 + Element Plus 管理界面
-- [x] 添加 Docker Compose（MySQL、Redis、前后端）
-- [x] 建立 SQLAlchemy 数据模型和数据库启动初始化
-- [x] 启动时写入演示账户、广告计划和默认 ROI 规则
-- [x] 账户列表、计划列表查询 API
-- [x] 规则列表、新建、修改 API
-- [x] 手动执行一轮规则检查
+- [x] 添加 Docker Compose（前端、后端、MySQL、Redis）
+- [x] 建立 SQLAlchemy 数据模型和演示数据初始化
+- [x] 添加 Alembic 数据库迁移基线
+- [x] 为规则增加 last_checked_at 调度检查点迁移
+- [x] 增加 Celery Worker 与 Celery Beat 服务
+- [x] 每分钟扫描到期规则，按各自 interval_minutes 执行规则检查
+- [x] 使用 Redis 规则级锁，避免多个 Worker 并发重复检查同一规则
+- [x] 手动执行一轮规则检查 API
 - [x] ROI 触发告警与告警列表 API
 - [x] 驾驶舱读取账户、计划、规则、告警数据
-- [ ] Alembic 迁移脚本
 - [x] 规则管理前端页面（可视化编辑参数；自动执行开关强制关闭）
 - [ ] 账户/计划范围绑定、规则优先级冲突处理
 - [ ] 告警确认/关闭操作
-- [ ] Celery Beat 定时轮巡与 Redis 幂等锁
 - [ ] 审批、操作日志与安全保护测试
-- [ ] 自动化测试与部署验证
+- [ ] 自动化测试与持续集成
 
 ## 当前可用 API
 
@@ -35,15 +35,31 @@
 | POST | /api/v1/monitor/run-once | 手动运行一次规则检查 |
 | GET | /api/v1/alerts | 告警列表 |
 
+## 定时监控行为
+
+- Celery Beat 每 60 秒触发一次 due-rule 扫描。
+- 每条启用规则根据自己的 interval_minutes 判断是否到期。
+- Redis 锁按规则 ID 隔离，防止并发重复检查。
+- 检查成功后更新 MonitorRule.last_checked_at。
+- 当前定时任务仍只创建告警，不会调用广告平台接口或暂停计划。
+- 规则级锁是并发保护措施，不等同于广告操作幂等执行系统。
+
 ## 当前默认规则
 
-- 轮巡间隔：10 分钟（当前尚未接入自动调度）
+- 轮巡间隔：10 分钟（每条规则可单独配置）
 - 统计周期：当天累计（TODAY）
 - 最低消耗：100 元
 - ROI 条件：严格小于 1.5
 - 规则动作：PAUSE 类型告警
 - 自动执行：关闭
 
+## 数据库迁移说明
+
+- 新部署：Alembic baseline 会创建缺失表，再应用后续迁移。
+- 从旧版本升级：baseline 使用 checkfirst 保留已有表和数据，再增加调度字段。
+- 应用启动前由 migrate 一次性容器执行 alembic upgrade head。
+- baseline 不提供破坏性 downgrade，避免误删现有业务数据。
+
 ## 安全边界
 
-当前规则引擎只创建告警事件，不会调用广告平台，不会暂停、修改或恢复广告计划。数据均为本地 Mock 数据。启动时通过 SQLAlchemy create_all 初始化表结构；后续会切换到 Alembic 版本迁移。
+当前规则引擎只创建告警事件，不会调用广告平台，不会暂停、修改或恢复广告计划。账户、计划和报表数据均为本地 Mock 数据。
