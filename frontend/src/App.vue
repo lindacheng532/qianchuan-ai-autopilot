@@ -23,7 +23,7 @@ const rules = ref<Rule[]>([])
 const dialogVisible = ref(false)
 const editingRuleId = ref<number | null>(null)
 const activeSection = ref('overview')
-const planAccountFilter = ref<number | ''>('')
+const planAccountFilter = ref<number | null>(null)
 const planStatusFilter = ref('ALL')
 const alertStatusFilter = ref('OPEN')
 const alertCurrentPage = ref(1)
@@ -45,7 +45,7 @@ const ruleForm = ref({
 const runningPlans = computed(() => plans.value.filter(p => p.status === 'RUNNING').length)
 const openAlerts = computed(() => alerts.value.filter(a => a.status === 'OPEN').length)
 const filteredPlans = computed(() => plans.value.filter(p =>
-  (planAccountFilter.value === '' || p.account_id === planAccountFilter.value) &&
+  (planAccountFilter.value == null || p.account_id === planAccountFilter.value) &&
   (planStatusFilter.value === 'ALL' || p.status === planStatusFilter.value)
 ))
 const filteredAlerts = computed(() => alerts.value.filter(a =>
