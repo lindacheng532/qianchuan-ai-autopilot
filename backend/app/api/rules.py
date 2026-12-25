@@ -3,10 +3,37 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models import MonitorRule
+from app.models import AdPlan, AdvertiserAccount, MonitorRule
 from app.schemas import RuleCreate, RuleOut, RuleUpdate
 
 router = APIRouter(prefix="/rules", tags=["rules"])
+
+
+def _validate_scope(db: Session, account_ids: list[int] | None, ad_plan_ids: list[int] | None) -> None:
+    account_ids = sorted(set(account_ids or []))
+    ad_plan_ids = sorted(set(ad_plan_ids or []))
+    if account_ids:
+        found = set(db.scalars(select(AdvertiserAccount.id).where(AdvertiserAccount.id.in_(account_ids))).all())
+        missing = set(account_ids) - found
+        if missing:
+            raise HTTPException(status_code=422, detail=f"账户不存在：{sorted(missing)}")
+    if ad_plan_ids:
+        plans = db.scalars(select(AdPlan).where(AdPlan.id.in_(ad_plan_ids))).all()
+        found_ids = {plan.id for plan in plans}
+        missing = set(ad_plan_ids) - found_ids
+        if missing:
+            raise HTTPException(status_code=422, detail=f"广告计划不存在：{sorted(missing)}")
+        if account_ids:
+            invalid = [plan.id for plan in plans if plan.account_id not in account_ids]
+            if invalid:
+                raise HTTPException(status_code=422, detail=f"计划不属于所选账户：{invalid}")
+
+
+def _normalize_scope(payload: RuleCreate | RuleUpdate) -> dict:
+    values = payload.model_dump()
+    values["account_ids"] = sorted(set(values.get("account_ids") or [])) or None
+    values["ad_plan_ids"] = sorted(set(values.get("ad_plan_ids") or [])) or None
+    return values
 
 
 @router.get("", response_model=list[RuleOut])
@@ -22,7 +49,9 @@ def create_rule(payload: RuleCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 告警动作")
     if payload.auto_execute:
         raise HTTPException(status_code=422, detail="当前开发阶段禁止开启自动执行")
-    rule = MonitorRule(**payload.model_dump())
+    values = _normalize_scope(payload)
+    _validate_scope(db, values["account_ids"], values["ad_plan_ids"])
+    rule = MonitorRule(**values)
     db.add(rule)
     db.commit()
     db.refresh(rule)
@@ -40,7 +69,9 @@ def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)
         raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 告警动作")
     if payload.auto_execute:
         raise HTTPException(status_code=422, detail="当前开发阶段禁止开启自动执行")
-    for key, value in payload.model_dump().items():
+    values = _normalize_scope(payload)
+    _validate_scope(db, values["account_ids"], values["ad_plan_ids"])
+    for key, value in values.items():
         setattr(rule, key, value)
     rule.version += 1
     db.commit()
