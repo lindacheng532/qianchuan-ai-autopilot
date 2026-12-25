@@ -1,18 +1,21 @@
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import AdPlan, AlertEvent, MonitorRule
 
 
-def _alert_exists(db: Session, plan_id: str, rule_id: int, title: str) -> bool:
+def _alert_exists(db: Session, plan_id: str, rule_id: int, title: str, cooldown_minutes: int) -> bool:
+    conditions = [AlertEvent.status == "OPEN"]
+    if cooldown_minutes > 0:
+        conditions.append(AlertEvent.created_at >= datetime.utcnow() - timedelta(minutes=cooldown_minutes))
     return db.scalar(
         select(AlertEvent.id).where(
             AlertEvent.plan_id == plan_id,
             AlertEvent.rule_id == rule_id,
             AlertEvent.title == title,
-            AlertEvent.status == "OPEN",
+            or_(*conditions),
         ).limit(1)
     ) is not None
 
@@ -44,7 +47,7 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
             if plan.data_updated_at < age_limit:
                 stale_data_skipped += 1
                 title = f"数据过期：{plan.plan_name}"
-                if not _alert_exists(db, plan.plan_id, rule.id, title):
+                if not _alert_exists(db, plan.plan_id, rule.id, title, rule.cooldown_minutes):
                     db.add(AlertEvent(
                         account_id=account.id,
                         plan_id=plan.plan_id,
@@ -70,8 +73,9 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
                 continue
 
             title = f"ROI 触发规则：{plan.plan_name}"
-            if _alert_exists(db, plan.plan_id, rule.id, title):
-                continue
+            if _alert_exists(db, plan.plan_id, rule.id, title, rule.cooldown_minutes):
+                # A higher-priority matching rule already owns this plan's alert decision.
+                break
 
             db.add(AlertEvent(
                 account_id=account.id,
@@ -82,6 +86,8 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
                 message=f"统计周期：{plan.stat_window}；消耗：{plan.spend}；ROI：{plan.roi}；阈值：{rule.roi_operator} {rule.roi_threshold}。当前版本只生成告警，不执行真实暂停。",
             ))
             alerts_created += 1
+            # Rules are ordered by priority; only the highest-priority matching rule alerts.
+            break
 
     db.commit()
     return {
