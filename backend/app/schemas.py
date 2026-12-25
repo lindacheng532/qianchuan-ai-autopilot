@@ -29,6 +29,13 @@ class PlanOut(BaseModel):
     is_mock: bool
 
 
+class MockPlanUpdate(BaseModel):
+    spend: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+    roi: Decimal = Field(ge=0, max_digits=10, decimal_places=4)
+    data_age_minutes: int = Field(ge=0, le=10080)
+    status: str = Field(pattern="^(RUNNING|PAUSED)$")
+
+
 class RuleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     interval_minutes: int = Field(default=10, ge=1, le=1440)
