@@ -6,12 +6,13 @@ from sqlalchemy.orm import Session
 from app.models import AdPlan, AlertEvent, MonitorRule
 
 
-def _alert_exists(db: Session, plan_id: str, rule_id: int, title: str, cooldown_minutes: int) -> bool:
+def _alert_exists(db: Session, account_id: int, plan_id: str, rule_id: int, title: str, cooldown_minutes: int) -> bool:
     conditions = [AlertEvent.status == "OPEN"]
     if cooldown_minutes > 0:
         conditions.append(AlertEvent.created_at >= datetime.utcnow() - timedelta(minutes=cooldown_minutes))
     return db.scalar(
         select(AlertEvent.id).where(
+            AlertEvent.account_id == account_id,
             AlertEvent.plan_id == plan_id,
             AlertEvent.rule_id == rule_id,
             AlertEvent.title == title,
@@ -47,7 +48,7 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
             if plan.data_updated_at < age_limit:
                 stale_data_skipped += 1
                 title = f"数据过期：{plan.plan_name}"
-                if not _alert_exists(db, plan.plan_id, rule.id, title, rule.cooldown_minutes):
+                if not _alert_exists(db, account.id, plan.plan_id, rule.id, title, rule.cooldown_minutes):
                     db.add(AlertEvent(
                         account_id=account.id,
                         plan_id=plan.plan_id,
