@@ -40,6 +40,7 @@
 | POST | /api/v1/monitor/run-once | 手动运行一次规则检查 |
 | GET | /api/v1/alerts | 告警列表，可按 status 筛选 |
 | GET | /api/v1/operation-logs | 只读操作日志，支持账户、计划、操作类型、结果筛选及分页 |
+| GET | /api/v1/diagnostics/alerts/{alert_id} | 基于 LangGraph 的只读告警诊断与优化建议 |
 | POST | /api/v1/alerts/{alert_id}/acknowledge | 确认告警 |
 | POST | /api/v1/alerts/{alert_id}/resolve | 关闭告警 |
 
@@ -158,3 +159,14 @@
 - 诊断只输出证据和建议，不写入或修改广告账户、计划、规则、告警，不调用平台接口。
 - 历史趋势分析、外部 LLM 接入及任何自动执行能力均不在本轮范围。
 - 开发顺序：后端诊断服务与 API → 自动化测试 → 告警详情诊断 UI → GitHub Actions 验收。
+
+
+## 异常诊断与优化建议模块（开发中）
+
+- 已补充 PRD 6.7，明确 V1 只读诊断范围和验收标准。
+- 已新增 LangGraph 诊断流程：加载告警上下文、检查数据质量、识别异常类型、组织诊断结果。
+- 已新增只读接口 `GET /api/v1/diagnostics/alerts/{alert_id}`。
+- 已在告警详情弹窗增加“生成异常诊断”入口，展示判断依据、建议排查项和诊断限制。
+- V1 使用确定性规则，不调用外部 LLM；不写入业务表、不修改广告计划、不调用平台 API。
+- 已增加正常 ROI 告警、数据过期、未知告警类型和告警不存在的测试。
+- GitHub Actions 正在验证本次提交；CI 通过前不标记模块验收完成。
