@@ -63,6 +63,20 @@ async function loadDashboard() {
   }
 }
 
+async function updateAlert(alert: Alert, action: 'acknowledge' | 'resolve') {
+  try {
+    await axios.post(`/api/v1/alerts/${alert.id}/${action}`)
+    ElMessage.success(action === 'acknowledge' ? '告警已确认' : '告警已关闭')
+    await loadDashboard()
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '更新告警状态失败')
+  }
+}
+
+function alertStatusLabel(status: string) {
+  return status === 'OPEN' ? '待处理' : status === 'ACKNOWLEDGED' ? '已确认' : status === 'RESOLVED' ? '已关闭' : status
+}
+
 async function runMonitor() {
   monitorLoading.value = true
   try {
@@ -186,7 +200,13 @@ onMounted(loadDashboard)
             <el-table-column prop="account_id" label="账户 ID" min-width="150" />
             <el-table-column prop="account_name" label="账户名称" min-width="160" />
             <el-table-column label="数据来源" width="110"><template #default><el-tag type="info">Mock</el-tag></template></el-table-column>
-            <el-table-column prop="status" label="状态" width="100" />
+            <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'">{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
+            <el-table-column label="操作" width="150" fixed="right">
+              <template #default="scope">
+                <el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button>
+                <el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </el-card>
 
@@ -228,7 +248,12 @@ onMounted(loadDashboard)
         </el-card>
 
         <el-card class="section-card" shadow="never">
-          <template #header><div class="section-title">异常告警</div></template>
+          <template #header>
+            <div class="section-header">
+              <div class="section-title">异常告警</div>
+              <el-tag type="danger">待处理 {{ openAlerts() }}</el-tag>
+            </div>
+          </template>
           <el-empty v-if="alerts.length === 0" description="暂无告警，点击“立即执行一轮检查”进行规则检查" />
           <el-table v-else :data="alerts" stripe>
             <el-table-column prop="title" label="告警标题" min-width="210" />
