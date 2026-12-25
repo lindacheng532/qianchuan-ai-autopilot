@@ -438,9 +438,65 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
 .el-table th.el-table__cell { height: 42px; }
 .el-table td.el-table__cell { height: 52px; }
 .el-table__inner-wrapper:before { display: none; }
-.el-button, .el-select__wrapper, .el-input__wrapper { transition: all .18s ease; }
-.el-select__wrapper, .el-input__wrapper { border-radius: 11px; }
-.el-button--primary { box-shadow: 0 3px 9px rgba(0,113,227,.15); }
+/* Button system: quiet Apple-like controls, no oversized shadows or default chunky borders. */
+.el-button {
+  --el-button-font-weight: 550;
+  --el-button-border-radius: 999px;
+  min-height: 34px;
+  padding: 0 15px;
+  border-radius: 999px !important;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: -.01em;
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.el-button:not(.is-text):not(.is-link) {
+  border: 1px solid #e5e5ea;
+  color: #343438;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.035);
+}
+.el-button:not(.is-text):not(.is-link):hover {
+  color: #1d1d1f;
+  border-color: #d2d2d7;
+  background: #f9f9fb;
+  box-shadow: 0 3px 9px rgba(0,0,0,.055);
+  transform: translateY(-1px);
+}
+.el-button:not(.is-text):not(.is-link):active { transform: translateY(0) scale(.98); box-shadow: none; }
+.el-button--primary:not(.is-text):not(.is-link) {
+  color: #fff;
+  border-color: #0071e3;
+  background: #0071e3;
+  box-shadow: 0 2px 5px rgba(0,113,227,.16);
+}
+.el-button--primary:not(.is-text):not(.is-link):hover {
+  color: #fff;
+  border-color: #0077ed;
+  background: #0077ed;
+  box-shadow: 0 4px 11px rgba(0,113,227,.2);
+}
+.el-button--primary:not(.is-text):not(.is-link):active { background: #0068d1; border-color: #0068d1; }
+.el-button--danger:not(.is-text):not(.is-link) { color: #c93432; border-color: #f0d4d3; background: #fff; }
+.el-button--danger:not(.is-text):not(.is-link):hover { color: #b42320; border-color: #e8b8b6; background: #fff7f6; }
+.el-button.is-text, .el-button.is-link {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  font-size: 12px;
+}
+.el-button.is-text:hover, .el-button.is-link:hover { background: rgba(0,113,227,.07) !important; }
+.el-button.is-text:active, .el-button.is-link:active { background: rgba(0,113,227,.12) !important; }
+.el-button--large { min-height: 40px; padding: 0 19px; font-size: 13px; }
+.el-button--small { min-height: 29px; padding: 0 12px; font-size: 11px; }
+.el-button.is-disabled, .el-button.is-disabled:hover { transform: none; box-shadow: none; }
+.el-select__wrapper, .el-input__wrapper { border-radius: 11px; transition: box-shadow .16s ease, border-color .16s ease; }
+.el-input-number .el-input__wrapper { border-radius: 11px; }
+.el-button:focus-visible { outline: 3px solid rgba(0,113,227,.2); outline-offset: 2px; }
 
 .el-dialog { border-radius: 20px !important; overflow: hidden; }
 .el-dialog__header { padding: 23px 25px 10px !important; }
