@@ -74,7 +74,7 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
                 continue
 
             title = f"ROI 触发规则：{plan.plan_name}"
-            if _alert_exists(db, plan.plan_id, rule.id, title, rule.cooldown_minutes):
+            if _alert_exists(db, account.id, plan.plan_id, rule.id, title, rule.cooldown_minutes):
                 # A higher-priority matching rule already owns this plan's alert decision.
                 break
 
