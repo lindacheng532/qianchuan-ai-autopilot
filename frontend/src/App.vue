@@ -7,6 +7,7 @@ type Account = { id: number; account_id: string; account_name: string; status: s
 type Plan = { id: number; account_id: number; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string }
 type Alert = { id: number; account_id: number; plan_id: string; rule_id: number | null; level: string; title: string; message: string; status: string; created_at: string }
 type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number; account_ids: number[] | null; ad_plan_ids: number[] | null }
+type OperationLog = { id: number; account_id: number; account_name: string; plan_id: string; operation: string; result: string; detail: Record<string, unknown>; created_at: string }
 
 const apiStatus = ref('检测中')
 const loading = ref(false)
@@ -35,6 +36,15 @@ const selectedAlert = ref<Alert | null>(null)
 const alertTableRef = ref<any>(null)
 const alertDetailVisible = ref(false)
 const batchLoading = ref(false)
+const operationLogs = ref<OperationLog[]>([])
+const operationLogsTotal = ref(0)
+const operationLogsLoading = ref(false)
+const logAccountFilter = ref<number | null>(null)
+const logPlanFilter = ref('')
+const logOperationFilter = ref('ALL')
+const logResultFilter = ref('ALL')
+const logPage = ref(1)
+const logPageSize = ref(20)
 const ruleForm = ref({
   name: 'ROI 止损规则', interval_minutes: 10, stat_window: 'TODAY',
   min_spend: 100, roi_operator: 'LT', roi_threshold: 1.5, action_type: 'PAUSE',
@@ -69,6 +79,14 @@ const planScopeText = (rule: Rule) => rule.ad_plan_ids?.length
   ? `指定 ${rule.ad_plan_ids.length} 个计划`
   : rule.account_ids?.length ? `指定 ${rule.account_ids.length} 个账户` : '全部账户 / 计划'
 const alertStatusLabel = (status: string) => status === 'OPEN' ? '待处理' : status === 'ACKNOWLEDGED' ? '已确认' : status === 'RESOLVED' ? '已关闭' : status
+const operationLabel = (operation: string) => operation === 'ACKNOWLEDGE_ALERT' ? '确认告警' : operation === 'RESOLVE_ALERT' ? '关闭告警' : operation
+const logDetailText = (detail: Record<string, unknown>) => {
+  const title = typeof detail.title === 'string' ? detail.title : ''
+  const from = typeof detail.from_status === 'string' ? detail.from_status : ''
+  const to = typeof detail.to_status === 'string' ? detail.to_status : ''
+  if (title && from && to) return `${title} · ${alertStatusLabel(from)} → ${alertStatusLabel(to)}`
+  return JSON.stringify(detail || {})
+}
 const formatTime = (value: string) => {
   if (!value) return '—'
   // MySQL DATETIME is stored as UTC without a timezone suffix; parse it as UTC,
@@ -96,6 +114,31 @@ async function loadDashboard(silent = false) {
     apiStatus.value = '连接异常'
     if (!silent) ElMessage.error('读取后台数据失败，请检查服务状态')
   } finally { loading.value = false }
+}
+
+async function loadOperationLogs() {
+  operationLogsLoading.value = true
+  try {
+    const response = await axios.get('/api/v1/operation-logs', { params: {
+      account_id: logAccountFilter.value ?? undefined,
+      plan_id: logPlanFilter.value.trim() || undefined,
+      operation: logOperationFilter.value === 'ALL' ? undefined : logOperationFilter.value,
+      result: logResultFilter.value === 'ALL' ? undefined : logResultFilter.value,
+      page: logPage.value,
+      page_size: logPageSize.value,
+    } })
+    operationLogs.value = response.data.items
+    operationLogsTotal.value = response.data.total
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '读取操作日志失败')
+  } finally {
+    operationLogsLoading.value = false
+  }
+}
+
+function applyLogFilters() {
+  logPage.value = 1
+  loadOperationLogs()
 }
 
 async function runMonitor() {
@@ -233,6 +276,7 @@ async function saveMockData() {
 function goTo(section: string) {
   activeSection.value = section
   window.scrollTo({ top: 0, behavior: 'smooth' })
+  if (section === 'logs') loadOperationLogs()
 }
 watch([alertStatusFilter, alertLevelFilter, alertKeyword, alerts], () => { alertCurrentPage.value = 1; selectedAlertIds.value = []; alertTableRef.value?.clearSelection() })
 function onRuleAccountsChange(ids: number[]) {
@@ -254,7 +298,7 @@ onMounted(() => loadDashboard())
       <div class="topbar-inner">
         <a class="brand" href="#" @click.prevent="goTo('overview')"><span class="brand-mark">Q</span><span>千川 AutoPilot</span></a>
         <nav class="main-nav">
-          <button v-for="item in [{id:'overview',label:'总览'},{id:'plans',label:'广告计划'},{id:'rules',label:'监控规则'},{id:'alerts',label:'异常告警'}]" :key="item.id" :class="{active:activeSection===item.id}" @click="goTo(item.id)">{{ item.label }}</button>
+          <button v-for="item in [{id:'overview',label:'总览'},{id:'plans',label:'广告计划'},{id:'rules',label:'监控规则'},{id:'alerts',label:'异常告警'},{id:'logs',label:'操作日志'}]" :key="item.id" :class="{active:activeSection===item.id}" @click="goTo(item.id)">{{ item.label }}</button>
         </nav>
         <div class="top-actions"><span class="system-state"><i></i>{{ apiStatus }}</span><el-button class="refresh-button" text :loading="loading" @click="loadDashboard()">刷新</el-button></div>
       </div>
@@ -355,6 +399,43 @@ onMounted(() => loadDashboard())
               <el-option :value="10" label="10 条/页" />
               <el-option :value="20" label="20 条/页" />
               <el-option :value="50" label="50 条/页" />
+            </el-select>
+          </div>
+        </div>
+      </section>
+      <section v-if="activeSection === 'logs'" id="logs" class="content-section logs-section">
+        <div class="section-heading"><div><div class="eyebrow">AUDIT TRAIL</div><h2>操作日志</h2><p>记录告警确认与关闭等人工操作；此页面只读，不会触发广告平台操作。</p></div><span class="section-count">共 {{ operationLogsTotal }} 条记录</span></div>
+        <div class="filter-bar log-filter-bar">
+          <el-select v-model="logAccountFilter" clearable placeholder="全部账户" class="filter-select">
+            <el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" />
+          </el-select>
+          <el-input v-model="logPlanFilter" clearable placeholder="计划 ID" class="log-plan-filter" @keyup.enter="applyLogFilters" />
+          <el-select v-model="logOperationFilter" class="log-operation-filter">
+            <el-option label="全部操作" value="ALL" /><el-option label="确认告警" value="ACKNOWLEDGE_ALERT" /><el-option label="关闭告警" value="RESOLVE_ALERT" />
+          </el-select>
+          <el-select v-model="logResultFilter" class="log-result-filter">
+            <el-option label="全部结果" value="ALL" /><el-option label="成功" value="SUCCESS" />
+          </el-select>
+          <el-button type="primary" @click="applyLogFilters">筛选</el-button>
+          <el-button @click="logAccountFilter = null; logPlanFilter = ''; logOperationFilter = 'ALL'; logResultFilter = 'ALL'; applyLogFilters()">重置</el-button>
+        </div>
+        <div v-loading="operationLogsLoading" class="table-card">
+          <el-table :data="operationLogs" stripe empty-text="暂无操作记录">
+            <el-table-column prop="created_at" label="发生时间" min-width="170"><template #default="scope">{{ formatTime(scope.row.created_at) }}</template></el-table-column>
+            <el-table-column prop="account_name" label="账户" min-width="145" />
+            <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
+            <el-table-column label="操作" width="115"><template #default="scope">{{ operationLabel(scope.row.operation) }}</template></el-table-column>
+            <el-table-column label="结果" width="90"><template #default="scope"><el-tag :type="scope.row.result === 'SUCCESS' ? 'success' : 'danger'" effect="light" round>{{ scope.row.result === 'SUCCESS' ? '成功' : scope.row.result }}</el-tag></template></el-table-column>
+            <el-table-column label="操作详情" min-width="280"><template #default="scope"><span class="log-detail-text">{{ logDetailText(scope.row.detail) }}</span></template></el-table-column>
+            <el-table-column prop="id" label="日志编号" width="95" align="right"><template #default="scope">#{{ scope.row.id }}</template></el-table-column>
+          </el-table>
+        </div>
+        <div v-if="operationLogsTotal" class="pagination-wrap">
+          <span class="pagination-total">共 {{ operationLogsTotal }} 条记录</span>
+          <div class="pagination-controls">
+            <el-pagination v-model:current-page="logPage" :page-size="logPageSize" :total="operationLogsTotal" :pager-count="5" layout="prev, pager, next" @current-change="loadOperationLogs" hide-on-single-page />
+            <el-select v-model="logPageSize" class="pagination-size" size="small" aria-label="每页条数" @change="logPage = 1; loadOperationLogs()">
+              <el-option :value="20" label="20 条/页" /><el-option :value="50" label="50 条/页" /><el-option :value="100" label="100 条/页" />
             </el-select>
           </div>
         </div>
@@ -516,6 +597,10 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
 .batch-toolbar { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 12px; padding: 10px 13px; border: 1px solid rgba(0,0,0,.045); border-radius: 14px; background: rgba(255,255,255,.78); color: #86868b; font-size: 11px; }
 .batch-toolbar > div { display: flex; gap: 7px; }
 .alert-title-button { max-width: 100%; justify-content: flex-start; padding: 0 !important; font-weight: 620; white-space: normal; text-align: left; }
+.log-plan-filter { width: 150px; }
+.log-operation-filter { width: 145px; }
+.log-result-filter { width: 120px; }
+.log-detail-text { color: #6e6e73; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .alert-detail-heading { display: flex; align-items: center; gap: 10px; color: #86868b; font-size: 11px; }
 .alert-detail h3 { margin: 17px 0 8px; font-size: 19px; letter-spacing: -.02em; }
 .alert-detail-message { margin: 0; color: #6e6e73; font-size: 13px; line-height: 1.75; white-space: pre-wrap; }
@@ -663,6 +748,8 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
   .pagination-controls .el-pagination { padding: 0; }
   .pagination-size { width: 86px; }
   .alert-filter-tools { width: 100%; }
+  .log-filter-bar { align-items: stretch; flex-wrap: wrap; }
+  .log-filter-bar .filter-select, .log-plan-filter, .log-operation-filter, .log-result-filter { width: 100%; }
   .alert-search { flex: 1; min-width: 0; }
   .alert-level-filter { flex: 0 0 108px; }
   .batch-toolbar { align-items: flex-start; gap: 9px; flex-direction: column; }
