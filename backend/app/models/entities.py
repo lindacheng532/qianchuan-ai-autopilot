@@ -58,6 +58,7 @@ class MonitorRule(Base):
     cooldown_minutes: Mapped[int] = mapped_column(Integer, default=60)
     priority: Mapped[int] = mapped_column(Integer, default=100)
     version: Mapped[int] = mapped_column(Integer, default=1)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
