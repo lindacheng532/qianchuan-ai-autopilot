@@ -1,16 +1,57 @@
 services:
-  backend:
+  migrate:
     build: ./backend
-    container_name: qianchuan-backend
+    container_name: qianchuan-migrate
+    command: ["alembic", "upgrade", "head"]
     environment:
       DATABASE_URL: mysql+pymysql://autopilot:${MYSQL_PASSWORD:-autopilot_dev_password}@mysql:3306/qianchuan_autopilot
       REDIS_URL: redis://redis:6379/0
-      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
-    ports:
-      - "8000:8000"
     depends_on:
       mysql:
         condition: service_healthy
+    restart: "no"
+
+  backend:
+    build: ./backend
+    container_name: qianchuan-backend
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: mysql+pymysql://autopilot:${MYSQL_PASSWORD:-autopilot_dev_password}@mysql:3306/qianchuan_autopilot
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: http://localhost:8081,http://localhost:5173
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  worker:
+    build: ./backend
+    container_name: qianchuan-worker
+    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO"]
+    environment:
+      DATABASE_URL: mysql+pymysql://autopilot:${MYSQL_PASSWORD:-autopilot_dev_password}@mysql:3306/qianchuan_autopilot
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  beat:
+    build: ./backend
+    container_name: qianchuan-beat
+    command: ["celery", "-A", "app.celery_app.celery_app", "beat", "--loglevel=INFO"]
+    environment:
+      DATABASE_URL: mysql+pymysql://autopilot:${MYSQL_PASSWORD:-autopilot_dev_password}@mysql:3306/qianchuan_autopilot
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_started
     restart: unless-stopped
@@ -19,7 +60,7 @@ services:
     build: ./frontend
     container_name: qianchuan-frontend
     ports:
-      - "8080:80"
+      - "8081:80"
     depends_on:
       - backend
     restart: unless-stopped
