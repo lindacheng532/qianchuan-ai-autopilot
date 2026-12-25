@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,8 +23,8 @@ def _roi(revenue: Decimal, spend: Decimal) -> Decimal | None:
 
 @router.get("/plans")
 def get_plan_business_analytics(
-    account_id: int | None = Query(default=None, ge=1),
-    status: str | None = Query(default=None, pattern="^(RUNNING|PAUSED)$"),
+    account_id: int | None = None,
+    status: str | None = None,
     db: Session = Depends(get_db),
 ):
     """Read-only account and plan performance summary for current stored windows."""
@@ -35,7 +35,12 @@ def get_plan_business_analytics(
     )
     if account_id is not None:
         query = query.where(AdPlan.account_id == account_id)
+    if account_id is not None and account_id < 1:
+        raise HTTPException(status_code=422, detail="account_id 必须大于 0")
     if status:
+        status = status.strip().upper()
+        if status not in {"RUNNING", "PAUSED"}:
+            raise HTTPException(status_code=422, detail="status 仅支持 RUNNING 或 PAUSED")
         query = query.where(AdPlan.status == status)
 
     rows = db.execute(query).all()
