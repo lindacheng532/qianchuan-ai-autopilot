@@ -34,6 +34,7 @@
 | PUT | /api/v1/rules/{rule_id} | 修改规则 |
 | POST | /api/v1/monitor/run-once | 手动运行一次规则检查 |
 | GET | /api/v1/alerts | 告警列表，可按 status 筛选 |
+| GET | /api/v1/operation-logs | 只读操作日志，支持账户、计划、操作类型、结果筛选及分页 |
 | POST | /api/v1/alerts/{alert_id}/acknowledge | 确认告警 |
 | POST | /api/v1/alerts/{alert_id}/resolve | 关闭告警 |
 
@@ -96,3 +97,12 @@
 - 单条确认/关闭仍保留原有接口。
 - 所有功能仅修改告警记录，不触发任何广告平台操作；`auto_execute=false` 保持不变。
 - 当前尚未在用户部署环境执行前端构建、后端接口联调和批量操作测试，需部署后验证。
+
+
+## 操作日志查询（2026-12-25）
+
+- 新增只读接口 `GET /api/v1/operation-logs`，支持按账户、计划 ID、操作类型、结果筛选。
+- 支持分页，默认每页 20 条，最大每页 100 条。
+- 返回操作记录、账户名称、计划 ID、操作类型、结果、详情 JSON 和发生时间。
+- 查询接口只读取 `operation_log`，不会触发任何广告平台操作。
+- 当前记录来源主要为告警确认、告警关闭及批量状态变更；尚未提供独立前端日志页面。
