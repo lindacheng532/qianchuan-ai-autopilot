@@ -8,6 +8,7 @@ type Plan = { id: number; account_id: number; plan_id: string; plan_name: string
 type Alert = { id: number; account_id: number; plan_id: string; rule_id: number | null; level: string; title: string; message: string; status: string; created_at: string }
 type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number; account_ids: number[] | null; ad_plan_ids: number[] | null }
 type OperationLog = { id: number; account_id: number; account_name: string; plan_id: string; operation: string; result: string; detail: Record<string, unknown>; created_at: string }
+type Diagnosis = { alert_id: number; alert_status: string; account_name: string | null; plan_id: string; plan_name: string | null; diagnosis_type: string; summary: string; evidence: { label: string; value: string | number }[]; recommendations: string[]; limitations: string[]; generated_at: string; mode: string }
 
 const apiStatus = ref('检测中')
 const loading = ref(false)
@@ -35,6 +36,8 @@ const selectedAlertIds = ref<number[]>([])
 const selectedAlert = ref<Alert | null>(null)
 const alertTableRef = ref<any>(null)
 const alertDetailVisible = ref(false)
+const diagnosisLoading = ref(false)
+const diagnosisResult = ref<Diagnosis | null>(null)
 const batchLoading = ref(false)
 const operationLogs = ref<OperationLog[]>([])
 const operationLogsTotal = ref(0)
@@ -153,7 +156,22 @@ async function runMonitor() {
 
 function openAlertDetail(alert: Alert) {
   selectedAlert.value = alert
+  diagnosisResult.value = null
   alertDetailVisible.value = true
+}
+
+async function runAlertDiagnosis() {
+  if (!selectedAlert.value) return
+  diagnosisLoading.value = true
+  diagnosisResult.value = null
+  try {
+    const response = await axios.get(`/api/v1/diagnostics/alerts/${selectedAlert.value.id}`)
+    diagnosisResult.value = response.data
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '生成异常诊断失败')
+  } finally {
+    diagnosisLoading.value = false
+  }
 }
 
 function onAlertSelectionChange(rows: Alert[]) {
@@ -457,6 +475,21 @@ onMounted(() => loadDashboard())
           <div><small>规则 ID</small><strong>{{ selectedAlert.rule_id ?? '—' }}</strong></div>
           <div><small>发生时间</small><strong>{{ formatTime(selectedAlert.created_at) }}</strong></div>
           <div><small>告警编号</small><strong>#{{ selectedAlert.id }}</strong></div>
+        </div>
+        <div class="diagnosis-actions">
+          <el-button type="primary" plain :loading="diagnosisLoading" @click="runAlertDiagnosis">生成异常诊断</el-button>
+          <span>只读分析 · 不会修改广告计划</span>
+        </div>
+        <div v-if="diagnosisResult" class="diagnosis-result">
+          <div class="diagnosis-result-heading"><strong>诊断结果</strong><el-tag effect="plain" round>{{ diagnosisResult.diagnosis_type }}</el-tag></div>
+          <p>{{ diagnosisResult.summary }}</p>
+          <div v-if="diagnosisResult.evidence.length" class="diagnosis-evidence">
+            <strong>判断依据</strong>
+            <div v-for="item in diagnosisResult.evidence" :key="item.label"><span>{{ item.label }}</span><b>{{ item.value }}</b></div>
+          </div>
+          <div v-if="diagnosisResult.recommendations.length" class="diagnosis-list"><strong>建议排查</strong><ol><li v-for="item in diagnosisResult.recommendations" :key="item">{{ item }}</li></ol></div>
+          <div v-if="diagnosisResult.limitations.length" class="diagnosis-limitations"><strong>诊断限制</strong><ul><li v-for="item in diagnosisResult.limitations" :key="item">{{ item }}</li></ul></div>
+          <small>规则化诊断 · {{ formatTime(diagnosisResult.generated_at) }} · 仅供辅助判断</small>
         </div>
       </div>
       <template #footer>
@@ -854,5 +887,19 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
 .table-card .el-table__body tr:hover > td.el-table__cell {
   background: #f6f9ff !important;
 }
+
+
+.diagnosis-actions{display:flex;align-items:center;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid #edf0f5}
+.diagnosis-actions>span{font-size:12px;color:#8a93a3}
+.diagnosis-result{margin-top:16px;padding:18px;border:1px solid #e7ebf2;border-radius:16px;background:#fafbfd}
+.diagnosis-result-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.diagnosis-result-heading strong,.diagnosis-evidence>strong,.diagnosis-list>strong,.diagnosis-limitations>strong{font-size:13px;color:#202938}
+.diagnosis-result>p{margin:12px 0 16px;color:#39465a;font-size:13px;line-height:1.7}
+.diagnosis-evidence,.diagnosis-list,.diagnosis-limitations{margin-top:14px}
+.diagnosis-evidence>div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid #edf0f5;font-size:12px}
+.diagnosis-evidence>div span{color:#7b8494}.diagnosis-evidence>div b{color:#293548;text-align:right;font-weight:600}
+.diagnosis-list ol,.diagnosis-limitations ul{padding-left:19px;margin:8px 0 0;color:#536074;font-size:12px;line-height:1.8}
+.diagnosis-limitations{padding:12px;border-radius:12px;background:#f1f4f8}
+.diagnosis-result>small{display:block;margin-top:14px;color:#8a93a3;font-size:11px}
 
 </style>
