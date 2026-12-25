@@ -5,7 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 type Account = { id: number; account_id: string; account_name: string; status: string; is_mock: boolean }
 type Plan = { id: number; account_id: number; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string }
-type Alert = { id: number; account_id: number; plan_id: string; level: string; title: string; message: string; status: string; created_at: string }
+type Alert = { id: number; account_id: number; plan_id: string; rule_id: number | null; level: string; title: string; message: string; status: string; created_at: string }
 type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number; account_ids: number[] | null; ad_plan_ids: number[] | null }
 
 const apiStatus = ref('检测中')
@@ -28,6 +28,12 @@ const planStatusFilter = ref('ALL')
 const alertStatusFilter = ref('OPEN')
 const alertCurrentPage = ref(1)
 const alertPageSize = ref(10)
+const alertKeyword = ref('')
+const alertLevelFilter = ref('ALL')
+const selectedAlertIds = ref<number[]>([])
+const selectedAlert = ref<Alert | null>(null)
+const alertDetailVisible = ref(false)
+const batchLoading = ref(false)
 const ruleForm = ref({
   name: 'ROI 止损规则', interval_minutes: 10, stat_window: 'TODAY',
   min_spend: 100, roi_operator: 'LT', roi_threshold: 1.5, action_type: 'PAUSE',
@@ -41,7 +47,11 @@ const filteredPlans = computed(() => plans.value.filter(p =>
   (planAccountFilter.value === '' || p.account_id === planAccountFilter.value) &&
   (planStatusFilter.value === 'ALL' || p.status === planStatusFilter.value)
 ))
-const filteredAlerts = computed(() => alerts.value.filter(a => alertStatusFilter.value === 'ALL' || a.status === alertStatusFilter.value))
+const filteredAlerts = computed(() => alerts.value.filter(a =>
+  (alertStatusFilter.value === 'ALL' || a.status === alertStatusFilter.value) &&
+  (alertLevelFilter.value === 'ALL' || a.level === alertLevelFilter.value) &&
+  (!alertKeyword.value.trim() || `${a.title} ${a.message} ${a.plan_id}`.toLowerCase().includes(alertKeyword.value.trim().toLowerCase()))
+))
 const pagedAlerts = computed(() => {
   const start = (alertCurrentPage.value - 1) * alertPageSize.value
   return filteredAlerts.value.slice(start, start + alertPageSize.value)
@@ -86,6 +96,37 @@ async function runMonitor() {
     await loadDashboard(true)
   } catch { ElMessage.error('执行监控检查失败') }
   finally { monitorLoading.value = false }
+}
+
+function openAlertDetail(alert: Alert) {
+  selectedAlert.value = alert
+  alertDetailVisible.value = true
+}
+
+function onAlertSelectionChange(rows: Alert[]) {
+  selectedAlertIds.value = rows.map(row => row.id)
+}
+
+async function batchUpdateAlerts(action: 'acknowledge' | 'resolve') {
+  if (!selectedAlertIds.value.length) return
+  try {
+    if (action === 'resolve') {
+      await ElMessageBox.confirm(`确定关闭选中的 ${selectedAlertIds.value.length} 条告警吗？`, '批量关闭告警', {
+        confirmButtonText: '确认关闭', cancelButtonText: '取消', type: 'warning',
+      })
+    }
+    batchLoading.value = true
+    const result = await axios.post('/api/v1/alerts/batch-transition', {
+      alert_ids: selectedAlertIds.value, action,
+    })
+    selectedAlertIds.value = []
+    ElMessage.success(`批量处理完成：更新 ${result.data.updated} 条，未变化 ${result.data.unchanged} 条`)
+    await loadDashboard(true)
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(error?.response?.data?.detail || '批量处理失败')
+  } finally {
+    batchLoading.value = false
+  }
 }
 
 async function updateAlert(alert: Alert, action: 'acknowledge' | 'resolve') {
@@ -171,7 +212,7 @@ function goTo(section: string) {
   activeSection.value = section
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
-watch([alertStatusFilter, alerts], () => { alertCurrentPage.value = 1 })
+watch([alertStatusFilter, alertLevelFilter, alertKeyword, alerts], () => { alertCurrentPage.value = 1; selectedAlertIds.value = [] })
 function onRuleAccountsChange(ids: number[]) {
   ruleForm.value.account_ids = ids
   if (!ids.length) {
@@ -251,14 +292,30 @@ onMounted(() => loadDashboard())
 
       <section v-if="activeSection === 'alerts'" id="alerts" class="content-section alerts-section">
         <div class="section-heading"><div><div class="eyebrow">ATTENTION CENTER</div><h2>异常告警</h2><p>先确认，再处理；所有状态变更都会留下操作记录。</p></div><span class="alert-counter">{{ openAlerts }} 条待处理</span></div>
-        <div class="filter-bar"><el-segmented v-model="alertStatusFilter" :options="[{label:'待处理',value:'OPEN'},{label:'已确认',value:'ACKNOWLEDGED'},{label:'已关闭',value:'RESOLVED'},{label:'全部',value:'ALL'}]" /></div>
+        <div class="filter-bar alert-filter-bar">
+          <el-segmented v-model="alertStatusFilter" :options="[{label:'待处理',value:'OPEN'},{label:'已确认',value:'ACKNOWLEDGED'},{label:'已关闭',value:'RESOLVED'},{label:'全部',value:'ALL'}]" />
+          <div class="alert-filter-tools">
+            <el-input v-model="alertKeyword" clearable placeholder="搜索告警内容 / 计划 ID" class="alert-search" />
+            <el-select v-model="alertLevelFilter" class="alert-level-filter" aria-label="告警级别">
+              <el-option label="全部级别" value="ALL" /><el-option label="严重" value="CRITICAL" /><el-option label="警告" value="WARNING" /><el-option label="提示" value="INFO" />
+            </el-select>
+          </div>
+        </div>
+        <div class="batch-toolbar">
+          <span>已选择 {{ selectedAlertIds.length }} 条</span>
+          <div>
+            <el-button size="small" :disabled="!selectedAlertIds.length || batchLoading" :loading="batchLoading" @click="batchUpdateAlerts('acknowledge')">批量确认</el-button>
+            <el-button size="small" type="danger" plain :disabled="!selectedAlertIds.length || batchLoading" :loading="batchLoading" @click="batchUpdateAlerts('resolve')">批量关闭</el-button>
+          </div>
+        </div>
         <div class="table-card">
-          <el-table :data="pagedAlerts" stripe empty-text="当前筛选下没有告警">
-            <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><strong>{{ scope.row.title }}</strong><span>{{ scope.row.message }}</span></div></template></el-table-column>
+          <el-table :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
+            <el-table-column type="selection" width="46" :selectable="row => row.status !== 'RESOLVED'" />
+            <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><el-button class="alert-title-button" link type="primary" @click="openAlertDetail(scope.row)">{{ scope.row.title }}</el-button><span>{{ scope.row.message }}</span></div></template></el-table-column>
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
             <el-table-column label="状态" width="105"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'" effect="light" round>{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
             <el-table-column label="发生时间" min-width="160"><template #default="scope">{{ formatTime(scope.row.created_at) }}</template></el-table-column>
-            <el-table-column label="操作" width="150" fixed="right"><template #default="scope"><div class="alert-actions"><el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button><el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button></div></template></el-table-column>
+            <el-table-column label="操作" width="170" fixed="right"><template #default="scope"><div class="alert-actions"><el-button link type="primary" @click="openAlertDetail(scope.row)">详情</el-button><el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button><el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button></div></template></el-table-column>
           </el-table>
         </div>
         <div v-if="filteredAlerts.length" class="pagination-wrap">
@@ -283,6 +340,28 @@ onMounted(() => loadDashboard())
       <footer v-if="activeSection === 'overview'" class="footer"><span>千川 AutoPilot</span><span>安全优先 · 当前仅使用本地 Mock 数据</span></footer>
     </main>
 
+    <el-dialog v-model="alertDetailVisible" title="告警详情" width="560px" destroy-on-close>
+      <div v-if="selectedAlert" class="alert-detail">
+        <div class="alert-detail-heading">
+          <el-tag :type="selectedAlert.status === 'OPEN' ? 'danger' : selectedAlert.status === 'ACKNOWLEDGED' ? 'warning' : 'success'" effect="light" round>{{ alertStatusLabel(selectedAlert.status) }}</el-tag>
+          <span>{{ selectedAlert.level }}</span>
+        </div>
+        <h3>{{ selectedAlert.title }}</h3>
+        <p class="alert-detail-message">{{ selectedAlert.message }}</p>
+        <div class="alert-detail-grid">
+          <div><small>计划 ID</small><strong>{{ selectedAlert.plan_id }}</strong></div>
+          <div><small>账户</small><strong>{{ accountName(selectedAlert.account_id) }}</strong></div>
+          <div><small>规则 ID</small><strong>{{ selectedAlert.rule_id ?? '—' }}</strong></div>
+          <div><small>发生时间</small><strong>{{ formatTime(selectedAlert.created_at) }}</strong></div>
+          <div><small>告警编号</small><strong>#{{ selectedAlert.id }}</strong></div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="alertDetailVisible = false">关闭</el-button>
+        <el-button v-if="selectedAlert?.status === 'OPEN'" type="primary" @click="updateAlert(selectedAlert, 'acknowledge')">确认告警</el-button>
+        <el-button v-if="selectedAlert && selectedAlert.status !== 'RESOLVED'" type="danger" plain @click="updateAlert(selectedAlert, 'resolve')">关闭告警</el-button>
+      </template>
+    </el-dialog>
     <el-dialog v-model="dialogVisible" :title="editingRuleId ? '编辑监控规则' : '创建监控规则'" width="680px" class="rule-dialog" destroy-on-close>
       <div class="dialog-intro">定义这条规则需要关注的投放范围和触发条件。</div>
       <el-form :model="ruleForm" label-position="top" class="rule-form">
@@ -407,7 +486,22 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
 .rule-card-bottom .el-button { padding-right: 0; }
 .empty-panel { grid-column: 1/-1; padding: 42px; border-radius: 18px; background: #fff; text-align: center; color: #86868b; font-size: 13px; }
 .alert-counter { padding: 8px 13px; border-radius: 18px; color: #c34b35; background: #fff0ed; font-size: 11px; white-space: nowrap; }
-.alert-actions { display: flex; gap: 8px; }
+.alert-actions { display: flex; align-items: center; gap: 5px; }
+.alert-filter-bar { align-items: center; }
+.alert-filter-tools { display: flex; align-items: center; gap: 10px; }
+.alert-search { width: 240px; }
+.alert-level-filter { width: 120px; }
+.batch-toolbar { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 12px; padding: 10px 13px; border: 1px solid rgba(0,0,0,.045); border-radius: 14px; background: rgba(255,255,255,.78); color: #86868b; font-size: 11px; }
+.batch-toolbar > div { display: flex; gap: 7px; }
+.alert-title-button { max-width: 100%; justify-content: flex-start; padding: 0 !important; font-weight: 620; white-space: normal; text-align: left; }
+.alert-detail-heading { display: flex; align-items: center; gap: 10px; color: #86868b; font-size: 11px; }
+.alert-detail h3 { margin: 17px 0 8px; font-size: 19px; letter-spacing: -.02em; }
+.alert-detail-message { margin: 0; color: #6e6e73; font-size: 13px; line-height: 1.75; white-space: pre-wrap; }
+.alert-detail-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 17px; margin-top: 23px; padding-top: 19px; border-top: 1px solid #f0f0f2; }
+.alert-detail-grid div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.alert-detail-grid small { color: #a1a1a6; font-size: 10px; }
+.alert-detail-grid strong { color: #424245; font-size: 12px; overflow-wrap: anywhere; }
+
 .footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 64px; padding: 22px 0 4px; border-top: 1px solid #e5e5e7; color: #a1a1a6; font-size: 10px; }
 .dialog-intro { margin: -8px 0 22px; color: #86868b; font-size: 12px; }
 .rule-form .el-form-item { margin-bottom: 18px; }
