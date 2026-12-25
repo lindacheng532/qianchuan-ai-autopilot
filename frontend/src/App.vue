@@ -108,6 +108,10 @@ function onAlertSelectionChange(rows: Alert[]) {
   selectedAlertIds.value = rows.map(row => row.id)
 }
 
+function isAlertSelectable(row: Alert): boolean {
+  return row.status !== 'RESOLVED'
+}
+
 async function batchUpdateAlerts(action: 'acknowledge' | 'resolve') {
   if (!selectedAlertIds.value.length) return
   try {
@@ -313,7 +317,7 @@ onMounted(() => loadDashboard())
         </div>
         <div class="table-card">
           <el-table ref="alertTableRef" :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
-            <el-table-column type="selection" width="46" :selectable="row => row.status !== 'RESOLVED'" />
+            <el-table-column type="selection" width="46" :selectable="isAlertSelectable" />
             <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><el-button class="alert-title-button" link type="primary" @click="openAlertDetail(scope.row)">{{ scope.row.title }}</el-button><span>{{ scope.row.message }}</span></div></template></el-table-column>
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
             <el-table-column label="状态" width="105"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'" effect="light" round>{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
