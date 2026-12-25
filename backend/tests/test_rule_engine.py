@@ -1,0 +1,69 @@
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from app.models import AlertEvent
+from app.services.rule_engine import evaluate_enabled_rules
+
+
+def test_roi_below_threshold_creates_alert_without_execution(db_session, plan, rule):
+    result = evaluate_enabled_rules(db_session)
+
+    alerts = db_session.scalars(select(AlertEvent)).all()
+    assert result["plans_checked"] == 1
+    assert result["alerts_created"] == 1
+    assert result["execution_mode"] == "ALERT_ONLY"
+    assert len(alerts) == 1
+    assert alerts[0].status == "OPEN"
+    assert "不执行真实暂停" in alerts[0].message
+    assert plan.status == "RUNNING"
+    assert rule.auto_execute is False
+
+
+def test_roi_equal_to_strict_lt_threshold_does_not_alert(db_session, plan, rule):
+    plan.roi = Decimal("1.5000")
+
+    result = evaluate_enabled_rules(db_session)
+
+    assert result["alerts_created"] == 0
+    assert db_session.scalars(select(AlertEvent)).all() == []
+
+
+def test_spend_below_minimum_does_not_alert(db_session, plan, rule):
+    plan.spend = Decimal("99.99")
+
+    result = evaluate_enabled_rules(db_session)
+
+    assert result["alerts_created"] == 0
+
+
+def test_stale_data_skips_roi_and_creates_stale_alert(db_session, plan, rule):
+    plan.data_updated_at = datetime.utcnow() - timedelta(minutes=45)
+
+    result = evaluate_enabled_rules(db_session)
+
+    alerts = db_session.scalars(select(AlertEvent)).all()
+    assert result["stale_data_skipped"] == 1
+    assert result["alerts_created"] == 1
+    assert alerts[0].title.startswith("数据过期：")
+    assert "已跳过 ROI 判断" in alerts[0].message
+    assert plan.status == "RUNNING"
+
+
+def test_existing_open_alert_is_deduplicated(db_session, plan, rule):
+    evaluate_enabled_rules(db_session)
+    result = evaluate_enabled_rules(db_session)
+
+    alerts = db_session.scalars(select(AlertEvent)).all()
+    assert result["alerts_created"] == 0
+    assert len(alerts) == 1
+
+
+def test_rule_scope_excludes_unselected_plan(db_session, plan, rule):
+    rule.ad_plan_ids = [plan.id + 100]
+
+    result = evaluate_enabled_rules(db_session)
+
+    assert result["plans_checked"] == 0
+    assert result["alerts_created"] == 0
