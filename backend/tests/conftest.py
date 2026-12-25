@@ -102,5 +102,5 @@ def alert(db_session, account):
         status="OPEN",
     )
     db_session.add(row)
-    db_session.flush()
+    db_session.commit()
     return row
