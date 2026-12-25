@@ -329,7 +329,7 @@ onMounted(() => loadDashboard())
           <el-segmented v-model="planStatusFilter" :options="[{label:'全部',value:'ALL'},{label:'投放中',value:'RUNNING'},{label:'已暂停',value:'PAUSED'}]" />
         </div>
         <div class="table-card">
-          <el-table :data="filteredPlans" stripe empty-text="没有符合条件的广告计划">
+          <el-table height="520" :data="filteredPlans" stripe empty-text="没有符合条件的广告计划">
             <el-table-column label="计划" min-width="230"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
             <el-table-column label="账户" min-width="130"><template #default="scope">{{ accountName(scope.row.account_id) }}</template></el-table-column>
             <el-table-column label="状态" width="105"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
@@ -375,7 +375,7 @@ onMounted(() => loadDashboard())
           </div>
         </div>
         <div class="table-card">
-          <el-table ref="alertTableRef" :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
+          <el-table height="520" ref="alertTableRef" :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
             <el-table-column type="selection" width="46" :selectable="isAlertSelectable" />
             <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><el-button class="alert-title-button" link type="primary" @click="openAlertDetail(scope.row)">{{ scope.row.title }}</el-button><span>{{ scope.row.message }}</span></div></template></el-table-column>
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
@@ -420,7 +420,7 @@ onMounted(() => loadDashboard())
           <el-button @click="logAccountFilter = null; logPlanFilter = ''; logOperationFilter = 'ALL'; logResultFilter = 'ALL'; applyLogFilters()">重置</el-button>
         </div>
         <div v-loading="operationLogsLoading" class="table-card">
-          <el-table :data="operationLogs" stripe empty-text="暂无操作记录">
+          <el-table height="520" :data="operationLogs" stripe empty-text="暂无操作记录">
             <el-table-column prop="created_at" label="发生时间" min-width="170"><template #default="scope">{{ formatTime(scope.row.created_at) }}</template></el-table-column>
             <el-table-column prop="account_name" label="账户" min-width="145" />
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
@@ -761,4 +761,98 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
   .el-dialog { width: calc(100vw - 24px) !important; margin-top: 5vh !important; }
   .el-dialog__body { max-height: 70vh; overflow-y: auto; }
 }
+
+/* Refined control system: consistent sizing, clearer hierarchy and restrained feedback. */
+.el-button:not(.is-text):not(.is-link) {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 17px;
+  border-radius: 12px !important;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.el-button:not(.is-text):not(.is-link) .el-icon { font-size: 14px; }
+.el-button--primary:not(.is-text):not(.is-link) {
+  background: linear-gradient(180deg, #1683f5 0%, #0671df 100%);
+  border-color: #0671df;
+  box-shadow: 0 2px 5px rgba(0, 113, 227, .17), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.el-button--primary:not(.is-text):not(.is-link):hover {
+  background: linear-gradient(180deg, #2990fb 0%, #0878e9 100%);
+  border-color: #0878e9;
+  box-shadow: 0 4px 10px rgba(0, 113, 227, .2);
+}
+.el-button--primary:not(.is-text):not(.is-link):active {
+  background: #0068d1;
+  border-color: #0068d1;
+}
+.el-button--danger:not(.is-text):not(.is-link) {
+  color: #c93432;
+  border-color: #f1d6d5;
+  background: #fffafa;
+}
+.el-button--danger:not(.is-text):not(.is-link):hover {
+  color: #b42320;
+  border-color: #e9b9b7;
+  background: #fff2f1;
+}
+.el-button.is-text, .el-button.is-link {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 9px !important;
+  font-weight: 600;
+}
+.el-button--large:not(.is-text):not(.is-link) {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 21px;
+  border-radius: 13px !important;
+  font-size: 13px;
+}
+.el-button--small:not(.is-text):not(.is-link) {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 13px;
+  border-radius: 10px !important;
+  font-size: 11px;
+}
+.el-button.is-disabled, .el-button.is-disabled:hover {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.main-nav button {
+  position: relative;
+  padding: 0 10px;
+  border-radius: 9px 9px 0 0;
+  font-weight: 550;
+  transition: color .16s ease, background-color .16s ease;
+}
+.main-nav button:hover { background: rgba(0, 113, 227, .045); }
+.main-nav button.active { color: #006edb; font-weight: 650; }
+.table-card {
+  height: 552px;
+  display: flex;
+  flex-direction: column;
+}
+.table-card > .el-table {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.table-card .el-table__inner-wrapper,
+.table-card .el-table__body-wrapper {
+  min-height: 0;
+}
+.table-card .el-table th.el-table__cell {
+  background: #fafafc;
+}
+.table-card .el-table tr {
+  transition: background-color .14s ease;
+}
+.table-card .el-table__body tr:hover > td.el-table__cell {
+  background: #f6f9ff !important;
+}
+
 </style>
