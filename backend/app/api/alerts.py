@@ -42,7 +42,7 @@ def _transition_alert(alert_id: int, target_status: str, operation: str, db: Ses
         raise HTTPException(status_code=404, detail="告警不存在")
 
     allowed = {
-        "ACKNOWLEDGED": {"OPEN", "ACKNOWLEDGED"},
+        "ACKNOWLEDGED": {"OPEN"},
         "RESOLVED": {"OPEN", "ACKNOWLEDGED", "RESOLVED"},
     }
     if row.status not in allowed[target_status]:
