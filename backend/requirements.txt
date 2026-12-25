@@ -8,3 +8,4 @@ celery>=5.4,<6.0
 packaging>=23,<27
 alembic>=1.13,<2.0
 python-multipart>=0.0.9,<1.0
+langgraph>=0.2,<2.0
