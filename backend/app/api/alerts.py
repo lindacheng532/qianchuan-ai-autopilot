@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models import AlertEvent, OperationLog
+from app.schemas import AlertBatchUpdate
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -79,3 +80,55 @@ def acknowledge_alert(alert_id: int, db: Session = Depends(get_db)):
 def resolve_alert(alert_id: int, db: Session = Depends(get_db)):
     """Close an open or acknowledged alert; this does not perform ad operations."""
     return _transition_alert(alert_id, "RESOLVED", "RESOLVE_ALERT", db)
+
+
+@router.post("/batch-transition")
+def batch_transition_alerts(payload: AlertBatchUpdate, db: Session = Depends(get_db)):
+    """Atomically acknowledge or close selected alerts; never performs ad-platform actions."""
+    alert_ids = sorted(set(payload.alert_ids))
+    target_status = "ACKNOWLEDGED" if payload.action == "acknowledge" else "RESOLVED"
+    operation = "ACKNOWLEDGE_ALERT" if payload.action == "acknowledge" else "RESOLVE_ALERT"
+    rows = db.scalars(
+        select(AlertEvent)
+        .where(AlertEvent.id.in_(alert_ids))
+        .order_by(AlertEvent.id)
+        .with_for_update()
+    ).all()
+
+    if len(rows) != len(alert_ids):
+        db.rollback()
+        raise HTTPException(status_code=404, detail="部分告警不存在，请刷新列表后重试")
+
+    allowed = {"ACKNOWLEDGED": {"OPEN", "ACKNOWLEDGED"}, "RESOLVED": {"OPEN", "ACKNOWLEDGED", "RESOLVED"}}
+    invalid = [row.id for row in rows if row.status not in allowed[target_status]]
+    if invalid:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=f"部分告警状态已变化，无法批量操作：{invalid}")
+
+    changed = 0
+    for row in rows:
+        if row.status == target_status:
+            continue
+        previous_status = row.status
+        row.status = target_status
+        db.add(OperationLog(
+            account_id=row.account_id,
+            plan_id=row.plan_id,
+            operation=operation,
+            result="SUCCESS",
+            detail={
+                "alert_id": row.id,
+                "title": row.title,
+                "from_status": previous_status,
+                "to_status": target_status,
+                "batch": True,
+            },
+        ))
+        changed += 1
+
+    db.commit()
+    return {
+        "updated": changed,
+        "unchanged": len(rows) - changed,
+        "alerts": [_serialize(row) for row in rows],
+    }
