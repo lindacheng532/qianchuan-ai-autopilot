@@ -17,7 +17,7 @@
 - [x] 驾驶舱读取账户、计划、规则、告警数据
 - [x] 规则管理前端页面（可视化编辑参数；自动执行开关强制关闭）
 - [ ] 账户/计划范围绑定、规则优先级冲突处理
-- [ ] 告警确认/关闭操作
+- [x] 告警确认/关闭操作（状态流转与操作日志）
 - [ ] 审批、操作日志与安全保护测试
 - [ ] 自动化测试与持续集成
 
@@ -33,7 +33,16 @@
 | POST | /api/v1/rules | 新建规则 |
 | PUT | /api/v1/rules/{rule_id} | 修改规则 |
 | POST | /api/v1/monitor/run-once | 手动运行一次规则检查 |
-| GET | /api/v1/alerts | 告警列表 |
+| GET | /api/v1/alerts | 告警列表，可按 status 筛选 |\n| POST | /api/v1/alerts/{alert_id}/acknowledge | 确认告警 |\n| POST | /api/v1/alerts/{alert_id}/resolve | 关闭告警 |
+
+## 告警处理行为
+
+- 新告警默认状态为 OPEN（待处理）。
+- 确认操作将 OPEN 更新为 ACKNOWLEDGED；重复确认不会重复写操作日志。
+- 关闭操作允许 OPEN 或 ACKNOWLEDGED 更新为 RESOLVED；重复关闭不会重复写操作日志。
+- 不存在的告警返回 404，不允许的状态流转返回 409。
+- 每次实际状态变更写入 operation_log，记录告警 ID、标题和前后状态。
+- 告警确认/关闭只改变本系统告警状态，不会操作广告计划。
 
 ## 定时监控行为
 
