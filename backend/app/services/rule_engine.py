@@ -31,6 +31,10 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
 
     for plan in plans:
         for rule in rules:
+            if rule.account_ids and plan.account_id not in rule.account_ids:
+                continue
+            if rule.ad_plan_ids and plan.id not in rule.ad_plan_ids:
+                continue
             if plan.stat_window != rule.stat_window:
                 continue
             checked += 1
