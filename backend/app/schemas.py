@@ -42,6 +42,8 @@ class RuleCreate(BaseModel):
     data_max_age_minutes: int = Field(default=30, ge=1, le=1440)
     cooldown_minutes: int = Field(default=60, ge=0, le=10080)
     priority: int = Field(default=100, ge=1, le=10000)
+    account_ids: list[int] | None = None
+    ad_plan_ids: list[int] | None = None
 
 
 class RuleUpdate(RuleCreate):
