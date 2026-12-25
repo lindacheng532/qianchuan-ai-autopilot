@@ -1,4 +1,7 @@
-from datetime import datetime, timedelta\nfrom decimal import Decimal\n\nfrom fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
