@@ -66,3 +66,5 @@ class RuleOut(BaseModel):
     cooldown_minutes: int
     priority: int
     version: int
+    account_ids: list[int] | None = None
+    ad_plan_ids: list[int] | None = None
