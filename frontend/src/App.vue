@@ -8,6 +8,9 @@ type Plan = { id: number; account_id: number; plan_id: string; plan_name: string
 type Alert = { id: number; account_id: number; plan_id: string; rule_id: number | null; level: string; title: string; message: string; status: string; created_at: string }
 type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number; account_ids: number[] | null; ad_plan_ids: number[] | null }
 type OperationLog = { id: number; account_id: number; account_name: string; plan_id: string; operation: string; result: string; detail: Record<string, unknown>; created_at: string }
+type AnalyticsPlan = { id: number; account_id: number; account_name: string; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string; data_age_minutes: number; data_freshness: string }
+type AnalyticsAccount = { account_id: number; account_name: string; plan_count: number; running_plan_count: number; total_spend: string; total_revenue: string; overall_roi: string | null }
+type AnalyticsData = { stat_window: string; freshness_threshold_minutes: number; summary: { account_count: number; plan_count: number; running_plan_count: number; total_spend: string; total_revenue: string; overall_roi: string | null }; accounts: AnalyticsAccount[]; plans: AnalyticsPlan[]; read_only: boolean }
 type Diagnosis = { alert_id: number; alert_status: string; account_name: string | null; plan_id: string; plan_name: string | null; diagnosis_type: string; summary: string; evidence: { label: string; value: string | number }[]; recommendations: string[]; limitations: string[]; generated_at: string; mode: string }
 
 const apiStatus = ref('检测中')
@@ -39,6 +42,10 @@ const alertDetailVisible = ref(false)
 const diagnosisLoading = ref(false)
 const diagnosisResult = ref<Diagnosis | null>(null)
 const batchLoading = ref(false)
+const analyticsLoading = ref(false)
+const analyticsData = ref<AnalyticsData | null>(null)
+const analyticsAccountFilter = ref<number | null>(null)
+const analyticsStatusFilter = ref('ALL')
 const operationLogs = ref<OperationLog[]>([])
 const operationLogsTotal = ref(0)
 const operationLogsLoading = ref(false)
@@ -117,6 +124,21 @@ async function loadDashboard(silent = false) {
     apiStatus.value = '连接异常'
     if (!silent) ElMessage.error('读取后台数据失败，请检查服务状态')
   } finally { loading.value = false }
+}
+
+async function loadAnalytics() {
+  analyticsLoading.value = true
+  try {
+    const response = await axios.get('/api/v1/analytics/plans', { params: {
+      account_id: analyticsAccountFilter.value ?? undefined,
+      status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value,
+    } })
+    analyticsData.value = response.data
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '读取经营分析失败')
+  } finally {
+    analyticsLoading.value = false
+  }
 }
 
 async function loadOperationLogs() {
@@ -295,6 +317,7 @@ function goTo(section: string) {
   activeSection.value = section
   window.scrollTo({ top: 0, behavior: 'smooth' })
   if (section === 'logs') loadOperationLogs()
+  if (section === 'analytics') loadAnalytics()
 }
 watch([alertStatusFilter, alertLevelFilter, alertKeyword, alerts], () => { alertCurrentPage.value = 1; selectedAlertIds.value = []; alertTableRef.value?.clearSelection() })
 function onRuleAccountsChange(ids: number[]) {
@@ -316,7 +339,7 @@ onMounted(() => loadDashboard())
       <div class="topbar-inner">
         <a class="brand" href="#" @click.prevent="goTo('overview')"><span class="brand-mark">Q</span><span>千川 AutoPilot</span></a>
         <nav class="main-nav">
-          <button v-for="item in [{id:'overview',label:'总览'},{id:'plans',label:'广告计划'},{id:'rules',label:'监控规则'},{id:'alerts',label:'异常告警'},{id:'logs',label:'操作日志'}]" :key="item.id" :class="{active:activeSection===item.id}" @click="goTo(item.id)">{{ item.label }}</button>
+          <button v-for="item in [{id:'overview',label:'总览'},{id:'analytics',label:'经营分析'},{id:'plans',label:'广告计划'},{id:'rules',label:'监控规则'},{id:'alerts',label:'异常告警'},{id:'logs',label:'操作日志'}]" :key="item.id" :class="{active:activeSection===item.id}" @click="goTo(item.id)">{{ item.label }}</button>
         </nav>
         <div class="top-actions"><span class="system-state"><i></i>{{ apiStatus }}</span><el-button class="refresh-button" text :loading="loading" @click="loadDashboard()">刷新</el-button></div>
       </div>
@@ -337,6 +360,52 @@ onMounted(() => loadDashboard())
             <div class="metric-item"><span>启用规则</span><strong>{{ rules.filter(r => r.enabled).length }}</strong><small>自动轮巡监控</small></div>
             <div class="metric-item metric-alert"><span>待处理告警</span><strong>{{ openAlerts }}</strong><small>需要你关注</small></div>
           </div>
+        </div>
+      </section>
+
+      <section v-if="activeSection === 'analytics'" id="analytics" class="content-section analytics-section">
+        <div class="section-heading"><div><div class="eyebrow">BUSINESS PERFORMANCE</div><h2>计划经营分析</h2><p>按当前统计窗口汇总账户与计划表现；不提供历史趋势，也不修改投放数据。</p></div><el-button :loading="analyticsLoading" @click="loadAnalytics">刷新分析</el-button></div>
+        <div class="filter-bar">
+          <el-select v-model="analyticsAccountFilter" clearable placeholder="全部账户" class="filter-select">
+            <el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" />
+          </el-select>
+          <el-segmented v-model="analyticsStatusFilter" :options="[{label:'全部状态',value:'ALL'},{label:'投放中',value:'RUNNING'},{label:'已暂停',value:'PAUSED'}]" />
+          <el-button type="primary" @click="loadAnalytics">应用筛选</el-button>
+        </div>
+        <div v-loading="analyticsLoading" class="analytics-overview">
+          <template v-if="analyticsData">
+            <div class="analytics-kpis">
+              <article><span>账户数</span><strong>{{ analyticsData.summary.account_count }}</strong></article>
+              <article><span>计划数</span><strong>{{ analyticsData.summary.plan_count }}</strong></article>
+              <article><span>投放中</span><strong>{{ analyticsData.summary.running_plan_count }}</strong></article>
+              <article><span>总消耗</span><strong>¥{{ money(analyticsData.summary.total_spend) }}</strong></article>
+              <article><span>总成交金额</span><strong>¥{{ money(analyticsData.summary.total_revenue) }}</strong></article>
+              <article><span>整体 ROI</span><strong>{{ analyticsData.summary.overall_roi == null ? '—' : roiText(analyticsData.summary.overall_roi) }}</strong></article>
+            </div>
+            <div class="analytics-note">统计口径：当前存储统计窗口 · 数据新鲜度标记阈值 {{ analyticsData.freshness_threshold_minutes }} 分钟 · 整体 ROI = 总成交金额 ÷ 总消耗。过期数据会单独标记。</div>
+            <div class="analytics-subheading"><h3>账户汇总</h3><span>{{ analyticsData.accounts.length }} 个账户</span></div>
+            <div class="analytics-account-grid">
+              <article v-for="account in analyticsData.accounts" :key="account.account_id" class="analytics-account-card">
+                <div><strong>{{ account.account_name }}</strong><span>{{ account.plan_count }} 个计划 · {{ account.running_plan_count }} 个投放中</span></div>
+                <div class="analytics-account-metrics"><span>消耗 <b>¥{{ money(account.total_spend) }}</b></span><span>成交 <b>¥{{ money(account.total_revenue) }}</b></span><span>ROI <b>{{ account.overall_roi == null ? '—' : roiText(account.overall_roi) }}</b></span></div>
+              </article>
+              <div v-if="!analyticsData.accounts.length" class="empty-panel">当前筛选下没有经营数据。</div>
+            </div>
+            <div class="analytics-subheading"><h3>计划明细</h3><span>{{ analyticsData.plans.length }} 条</span></div>
+            <div class="table-card">
+              <el-table height="520" :data="analyticsData.plans" stripe empty-text="暂无计划数据">
+                <el-table-column label="计划" min-width="210"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
+                <el-table-column prop="account_name" label="账户" min-width="125" />
+                <el-table-column label="状态" width="95"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
+                <el-table-column label="消耗" width="110" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
+                <el-table-column label="成交金额" width="115" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
+                <el-table-column label="ROI" width="85" align="right"><template #default="scope">{{ roiText(scope.row.roi) }}</template></el-table-column>
+                <el-table-column label="数据时效" width="115"><template #default="scope"><el-tag :type="scope.row.data_freshness === 'FRESH' ? 'success' : 'warning'" effect="light" round>{{ scope.row.data_freshness === 'FRESH' ? '新鲜' : '已过期' }} · {{ scope.row.data_age_minutes }} 分钟</el-tag></template></el-table-column>
+                <el-table-column label="更新时间" min-width="155"><template #default="scope">{{ formatTime(scope.row.data_updated_at) }}</template></el-table-column>
+              </el-table>
+            </div>
+          </template>
+          <div v-else class="empty-panel">点击“刷新分析”读取当前经营数据。</div>
         </div>
       </section>
 
@@ -607,6 +676,22 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
 .status-dot.is-running:before { background: #30b36b; }
 .status-dot.is-paused:before { background: #a1a1a6; }
 .roi-low { color: #e34b4b; }
+.analytics-overview { min-height: 180px; }
+.analytics-kpis { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.analytics-kpis article,.analytics-account-card { padding: 19px 21px; border: 1px solid rgba(0,0,0,.05); border-radius: 16px; background: #fff; box-shadow: 0 5px 20px rgba(0,0,0,.025); }
+.analytics-kpis article { display:flex; flex-direction:column; gap:9px; }
+.analytics-kpis span,.analytics-account-card span { color:#86868b; font-size:11px; }
+.analytics-kpis strong { color:#1d1d1f; font-size:27px; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+.analytics-note { margin:15px 2px 24px; color:#86868b; font-size:11px; line-height:1.7; }
+.analytics-subheading { display:flex; align-items:center; justify-content:space-between; margin:25px 2px 13px; }
+.analytics-subheading h3 { margin:0; font-size:17px; letter-spacing:-.02em; }
+.analytics-subheading span { color:#86868b; font-size:11px; }
+.analytics-account-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.analytics-account-card { display:flex; flex-direction:column; gap:17px; }
+.analytics-account-card>div:first-child { display:flex; flex-direction:column; gap:5px; }
+.analytics-account-card strong { font-size:14px; }
+.analytics-account-metrics { display:flex; flex-wrap:wrap; gap:18px; }
+.analytics-account-metrics b { display:block; margin-top:5px; color:#343438; font-size:13px; font-weight:650; }
 .rule-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .rule-card { padding: 22px 24px 18px; border: 1px solid rgba(0,0,0,.045); border-radius: 19px; background: #fff; box-shadow: 0 5px 20px rgba(0,0,0,.025); transition: transform .2s ease, box-shadow .2s ease; }
 .rule-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0,0,0,.055); }
@@ -788,6 +873,8 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
   .batch-toolbar { align-items: flex-start; gap: 9px; flex-direction: column; }
   .alert-detail-grid { grid-template-columns: 1fr; gap: 13px; }
   .rule-grid { grid-template-columns: 1fr; }
+  .analytics-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .analytics-account-grid { grid-template-columns: 1fr; }
   .rule-card { padding: 18px; }
   .footer { flex-direction: column; gap: 7px; margin-top: 42px; }
   .form-two-col { grid-template-columns: 1fr; gap: 0; }
