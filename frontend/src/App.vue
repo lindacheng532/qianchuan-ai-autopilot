@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 type Account = { id: number; account_id: string; account_name: string; status: string; is_mock: boolean }
 type Plan = { id: number; account_id: number; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string }
-type Alert = { id: number; plan_id: string; level: string; title: string; message: string; status: string; created_at: string }
-type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number }
+type Alert = { id: number; account_id: number; plan_id: string; level: string; title: string; message: string; status: string; created_at: string }
+type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number; account_ids: number[] | null; ad_plan_ids: number[] | null }
 
 const apiStatus = ref('检测中')
 const loading = ref(false)
@@ -18,114 +18,103 @@ const alerts = ref<Alert[]>([])
 const rules = ref<Rule[]>([])
 const dialogVisible = ref(false)
 const editingRuleId = ref<number | null>(null)
+const activeSection = ref('overview')
+const planAccountFilter = ref<number | ''>('')
+const planStatusFilter = ref('ALL')
+const alertStatusFilter = ref('OPEN')
 const ruleForm = ref({
-  name: 'ROI 止损规则',
-  interval_minutes: 10,
-  stat_window: 'TODAY',
-  min_spend: 100,
-  roi_operator: 'LT',
-  roi_threshold: 1.5,
-  action_type: 'PAUSE',
-  enabled: true,
-  auto_execute: false,
-  data_max_age_minutes: 30,
-  cooldown_minutes: 60,
-  priority: 100,
+  name: 'ROI 止损规则', interval_minutes: 10, stat_window: 'TODAY',
+  min_spend: 100, roi_operator: 'LT', roi_threshold: 1.5, action_type: 'PAUSE',
+  enabled: true, auto_execute: false, data_max_age_minutes: 30,
+  cooldown_minutes: 60, priority: 100, account_ids: [] as number[], ad_plan_ids: [] as number[],
 })
 
-const runningPlans = () => plans.value.filter(p => p.status === 'RUNNING').length
-const openAlerts = () => alerts.value.filter(a => a.status === 'OPEN').length
-const money = (value: string) => Number(value).toFixed(2)
-const roiText = (value: string) => Number(value).toFixed(2)
+const runningPlans = computed(() => plans.value.filter(p => p.status === 'RUNNING').length)
+const openAlerts = computed(() => alerts.value.filter(a => a.status === 'OPEN').length)
+const filteredPlans = computed(() => plans.value.filter(p =>
+  (planAccountFilter.value === '' || p.account_id === planAccountFilter.value) &&
+  (planStatusFilter.value === 'ALL' || p.status === planStatusFilter.value)
+))
+const filteredAlerts = computed(() => alerts.value.filter(a => alertStatusFilter.value === 'ALL' || a.status === alertStatusFilter.value))
+const availableRulePlans = computed(() => plans.value.filter(p =>
+  ruleForm.value.account_ids.length === 0 || ruleForm.value.account_ids.includes(p.account_id)
+))
+const money = (value: string | number) => Number(value || 0).toFixed(2)
+const roiText = (value: string | number) => Number(value || 0).toFixed(2)
 const operatorLabels: Record<string, string> = { LT: '<', LTE: '≤', GT: '>', GTE: '≥' }
 const operatorText = (value: string) => operatorLabels[value] || value
+const accountName = (id: number) => accounts.value.find(a => a.id === id)?.account_name || `账户 #${id}`
+const planScopeText = (rule: Rule) => rule.ad_plan_ids?.length
+  ? `指定 ${rule.ad_plan_ids.length} 个计划`
+  : rule.account_ids?.length ? `指定 ${rule.account_ids.length} 个账户` : '全部账户 / 计划'
+const alertStatusLabel = (status: string) => status === 'OPEN' ? '待处理' : status === 'ACKNOWLEDGED' ? '已确认' : status === 'RESOLVED' ? '已关闭' : status
+const formatTime = (value: string) => new Date(value).toLocaleString('zh-CN', { hour12: false })
 
-async function loadDashboard() {
-  loading.value = true
+async function loadDashboard(silent = false) {
+  if (!silent) loading.value = true
   try {
     const [health, accountRes, planRes, alertRes, ruleRes] = await Promise.all([
-      axios.get('/api/v1/health'),
-      axios.get('/api/v1/accounts'),
-      axios.get('/api/v1/plans'),
-      axios.get('/api/v1/alerts'),
-      axios.get('/api/v1/rules'),
+      axios.get('/api/v1/health'), axios.get('/api/v1/accounts'), axios.get('/api/v1/plans'),
+      axios.get('/api/v1/alerts'), axios.get('/api/v1/rules'),
     ])
-    apiStatus.value = health.data.status === 'ok' ? '运行正常' : '异常'
+    apiStatus.value = health.data.status === 'ok' ? '系统运行正常' : '系统异常'
     accounts.value = accountRes.data
     plans.value = planRes.data
     alerts.value = alertRes.data
     rules.value = ruleRes.data
   } catch {
-    apiStatus.value = '暂不可用'
-    ElMessage.error('读取后台数据失败，请检查后端服务')
-  } finally {
-    loading.value = false
-  }
-}
-
-async function updateAlert(alert: Alert, action: 'acknowledge' | 'resolve') {
-  try {
-    await axios.post(`/api/v1/alerts/${alert.id}/${action}`)
-    ElMessage.success(action === 'acknowledge' ? '告警已确认' : '告警已关闭')
-    await loadDashboard()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '更新告警状态失败')
-  }
-}
-
-function alertStatusLabel(status: string) {
-  return status === 'OPEN' ? '待处理' : status === 'ACKNOWLEDGED' ? '已确认' : status === 'RESOLVED' ? '已关闭' : status
+    apiStatus.value = '连接异常'
+    if (!silent) ElMessage.error('读取后台数据失败，请检查服务状态')
+  } finally { loading.value = false }
 }
 
 async function runMonitor() {
   monitorLoading.value = true
   try {
     const result = await axios.post('/api/v1/monitor/run-once')
-    ElMessage.success(`检查完成：检查 ${result.data.plans_checked} 项，新增 ${result.data.alerts_created} 条告警`)
-    await loadDashboard()
-  } catch {
-    ElMessage.error('执行监控检查失败')
-  } finally {
-    monitorLoading.value = false
+    ElMessage.success(`本轮检查完成：检查 ${result.data.plans_checked} 项，新增 ${result.data.alerts_created} 条告警`)
+    await loadDashboard(true)
+  } catch { ElMessage.error('执行监控检查失败') }
+  finally { monitorLoading.value = false }
+}
+
+async function updateAlert(alert: Alert, action: 'acknowledge' | 'resolve') {
+  try {
+    if (action === 'resolve') {
+      await ElMessageBox.confirm('关闭后该告警将从待处理列表移出，确定继续吗？', '关闭告警', {
+        confirmButtonText: '确认关闭', cancelButtonText: '再想想', type: 'warning',
+      })
+    }
+    await axios.post(`/api/v1/alerts/${alert.id}/${action}`)
+    ElMessage.success(action === 'acknowledge' ? '已确认，告警仍保留在记录中' : '告警已关闭')
+    await loadDashboard(true)
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(error?.response?.data?.detail || '更新告警状态失败')
   }
 }
 
 function openRuleDialog(rule?: Rule) {
   editingRuleId.value = rule?.id ?? null
   ruleForm.value = rule ? {
-    name: rule.name,
-    interval_minutes: rule.interval_minutes,
-    stat_window: rule.stat_window,
-    min_spend: Number(rule.min_spend),
-    roi_operator: rule.roi_operator,
-    roi_threshold: Number(rule.roi_threshold),
-    action_type: rule.action_type,
-    enabled: rule.enabled,
-    auto_execute: false,
-    data_max_age_minutes: rule.data_max_age_minutes,
-    cooldown_minutes: rule.cooldown_minutes,
-    priority: rule.priority,
+    name: rule.name, interval_minutes: rule.interval_minutes, stat_window: rule.stat_window,
+    min_spend: Number(rule.min_spend), roi_operator: rule.roi_operator,
+    roi_threshold: Number(rule.roi_threshold), action_type: rule.action_type,
+    enabled: rule.enabled, auto_execute: false, data_max_age_minutes: rule.data_max_age_minutes,
+    cooldown_minutes: rule.cooldown_minutes, priority: rule.priority,
+    account_ids: [...(rule.account_ids || [])], ad_plan_ids: [...(rule.ad_plan_ids || [])],
   } : {
-    name: 'ROI 止损规则',
-    interval_minutes: 10,
-    stat_window: 'TODAY',
-    min_spend: 100,
-    roi_operator: 'LT',
-    roi_threshold: 1.5,
-    action_type: 'PAUSE',
-    enabled: true,
-    auto_execute: false,
-    data_max_age_minutes: 30,
-    cooldown_minutes: 60,
-    priority: 100,
+    name: 'ROI 止损规则', interval_minutes: 10, stat_window: 'TODAY', min_spend: 100,
+    roi_operator: 'LT', roi_threshold: 1.5, action_type: 'PAUSE', enabled: true,
+    auto_execute: false, data_max_age_minutes: 30, cooldown_minutes: 60, priority: 100,
+    account_ids: [], ad_plan_ids: [],
   }
   dialogVisible.value = true
 }
 
 async function saveRule() {
+  if (!ruleForm.value.name.trim()) { ElMessage.warning('请填写规则名称'); return }
   savingRule.value = true
   try {
-    // UI deliberately forces auto_execute off until approval and execution safeguards are implemented.
     const payload = { ...ruleForm.value, auto_execute: false }
     if (editingRuleId.value) {
       await axios.put(`/api/v1/rules/${editingRuleId.value}`, payload)
@@ -135,197 +124,275 @@ async function saveRule() {
       ElMessage.success('规则已创建')
     }
     dialogVisible.value = false
-    await loadDashboard()
+    await loadDashboard(true)
   } catch (error: any) {
     ElMessage.error(error?.response?.data?.detail || '保存规则失败')
-  } finally {
-    savingRule.value = false
-  }
+  } finally { savingRule.value = false }
 }
 
-onMounted(loadDashboard)
+function goTo(section: string) {
+  activeSection.value = section
+  document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+function onRuleAccountsChange(ids: number[]) {
+  ruleForm.value.account_ids = ids
+  if (ids.length) {
+    const allowed = new Set(plans.value.filter(p => ids.includes(p.account_id)).map(p => p.id))
+    ruleForm.value.ad_plan_ids = ruleForm.value.ad_plan_ids.filter(id => allowed.has(id))
+  }
+}
+onMounted(() => loadDashboard())
 </script>
 
 <template>
-  <el-container class="layout">
-    <el-aside width="220px" class="sidebar">
-      <div class="brand">千川 AI AutoPilot</div>
-      <div class="mode-label">个人投放监控系统</div>
-      <el-menu default-active="1" class="menu">
-        <el-menu-item index="1">投放驾驶舱</el-menu-item>
-        <el-menu-item index="2" disabled>广告账户</el-menu-item>
-        <el-menu-item index="3" disabled>广告计划</el-menu-item>
-        <el-menu-item index="4" disabled>规则管理（下方）</el-menu-item>
-        <el-menu-item index="5" disabled>异常告警（下方）</el-menu-item>
-      </el-menu>
-    </el-aside>
-    <el-container>
-      <el-header class="header">
-        <div>
-          <strong>投放监控中心</strong>
-          <span class="header-subtitle">Mock 数据环境</span>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#" @click.prevent="goTo('overview')"><span class="brand-mark">Q</span><span>千川 AutoPilot</span></a>
+        <nav class="main-nav">
+          <button v-for="item in [{id:'overview',label:'总览'},{id:'plans',label:'广告计划'},{id:'rules',label:'监控规则'},{id:'alerts',label:'异常告警'}]" :key="item.id" :class="{active:activeSection===item.id}" @click="goTo(item.id)">{{ item.label }}</button>
+        </nav>
+        <div class="top-actions"><span class="system-state"><i></i>{{ apiStatus }}</span><el-button class="refresh-button" text :loading="loading" @click="loadDashboard()">刷新</el-button></div>
+      </div>
+    </header>
+
+    <main v-loading="loading" class="main-content">
+      <section id="overview" class="hero-section">
+        <div class="eyebrow">QIANCHUAN · PERSONAL CONSOLE</div>
+        <div class="hero-heading">
+          <div><h1>让每一笔投放，<br>都清晰可控。</h1><p class="hero-copy">多账户统一监控，及时发现异常，把决策权留在自己手中。</p></div>
+          <div class="hero-actions"><el-button type="primary" size="large" :loading="monitorLoading" @click="runMonitor">立即检查 <span class="button-arrow">↗</span></el-button><span class="safe-note"><i></i>安全模式 · 仅告警，不自动操作</span></div>
         </div>
-        <div class="header-actions">
-          <el-tag type="warning">不连接真实千川账户</el-tag>
-          <el-button type="primary" :loading="monitorLoading" @click="runMonitor">立即执行一轮检查</el-button>
-          <el-button :loading="loading" @click="loadDashboard">刷新</el-button>
-        </div>
-      </el-header>
-      <el-main v-loading="loading">
-        <div class="page-heading">
-          <div>
-            <h2>投放驾驶舱</h2>
-            <p>当前统计周期：当天累计 · 数据来源：本地 Mock 演示数据</p>
+        <div class="hero-panel">
+          <div class="hero-panel-top"><div><span class="panel-kicker">TODAY OVERVIEW</span><h2>今日投放概况</h2></div><span class="date-pill">当天累计 · Mock 数据</span></div>
+          <div class="metric-grid">
+            <div class="metric-item"><span>广告账户</span><strong>{{ accounts.length }}</strong><small>已接入账户</small></div>
+            <div class="metric-item"><span>投放中计划</span><strong>{{ runningPlans }}</strong><small>当前运行中</small></div>
+            <div class="metric-item"><span>启用规则</span><strong>{{ rules.filter(r => r.enabled).length }}</strong><small>自动轮巡监控</small></div>
+            <div class="metric-item metric-alert"><span>待处理告警</span><strong>{{ openAlerts }}</strong><small>需要你关注</small></div>
           </div>
         </div>
+      </section>
 
-        <el-row :gutter="16" class="metrics">
-          <el-col :xs="12" :sm="12" :md="6">
-            <el-card shadow="hover"><div class="metric-label">广告账户</div><div class="metric">{{ accounts.length }}</div></el-card>
-          </el-col>
-          <el-col :xs="12" :sm="12" :md="6">
-            <el-card shadow="hover"><div class="metric-label">投放中计划</div><div class="metric">{{ runningPlans() }}</div></el-card>
-          </el-col>
-          <el-col :xs="12" :sm="12" :md="6">
-            <el-card shadow="hover"><div class="metric-label">启用规则</div><div class="metric">{{ rules.filter(r => r.enabled).length }}</div></el-card>
-          </el-col>
-          <el-col :xs="12" :sm="12" :md="6">
-            <el-card shadow="hover"><div class="metric-label">待处理告警</div><div class="metric">{{ openAlerts() }}</div></el-card>
-          </el-col>
-        </el-row>
-
-        <el-card class="section-card" shadow="never">
-          <template #header><div class="section-title">广告账户</div></template>
-          <el-table :data="accounts" stripe>
-            <el-table-column prop="account_id" label="账户 ID" min-width="150" />
-            <el-table-column prop="account_name" label="账户名称" min-width="160" />
-            <el-table-column label="数据来源" width="110"><template #default><el-tag type="info">Mock</el-tag></template></el-table-column>
-            <el-table-column prop="status" label="状态" width="100" />
-          </el-table>
-        </el-card>
-
-        <el-card class="section-card" shadow="never">
-          <template #header><div class="section-title">广告计划</div></template>
-          <el-table :data="plans" stripe>
-            <el-table-column prop="plan_id" label="计划 ID" min-width="120" />
-            <el-table-column prop="plan_name" label="计划名称" min-width="190" />
-            <el-table-column prop="product_name" label="商品" min-width="130" />
-            <el-table-column label="状态" width="100">
-              <template #default="scope"><el-tag :type="scope.row.status === 'RUNNING' ? 'success' : 'info'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</el-tag></template>
-            </el-table-column>
-            <el-table-column label="当天消耗" width="120" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
+      <section id="plans" class="content-section">
+        <div class="section-heading"><div><div class="eyebrow">CAMPAIGN MONITORING</div><h2>广告计划</h2><p>快速查看各账户计划状态、消耗与 ROI 表现。</p></div><span class="section-count">{{ filteredPlans.length }} 个计划</span></div>
+        <div class="filter-bar">
+          <el-select v-model="planAccountFilter" placeholder="全部账户" clearable class="filter-select"><el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" /></el-select>
+          <el-segmented v-model="planStatusFilter" :options="[{label:'全部',value:'ALL'},{label:'投放中',value:'RUNNING'},{label:'已暂停',value:'PAUSED'}]" />
+        </div>
+        <div class="table-card">
+          <el-table :data="filteredPlans" stripe empty-text="没有符合条件的广告计划">
+            <el-table-column label="计划" min-width="230"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
+            <el-table-column label="账户" min-width="130"><template #default="scope">{{ accountName(scope.row.account_id) }}</template></el-table-column>
+            <el-table-column label="状态" width="105"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
+            <el-table-column label="消耗" width="115" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
             <el-table-column label="成交金额" width="120" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
-            <el-table-column label="ROI" width="100" align="right"><template #default="scope"><strong :class="{ danger: Number(scope.row.roi) < 1.5 && Number(scope.row.spend) >= 100 }">{{ roiText(scope.row.roi) }}</strong></template></el-table-column>
-            <el-table-column prop="stat_window" label="统计周期" width="110" />
+            <el-table-column label="ROI" width="95" align="right"><template #default="scope"><strong :class="{ 'roi-low': Number(scope.row.roi) < 1.5 && Number(scope.row.spend) >= 100 }">{{ roiText(scope.row.roi) }}</strong></template></el-table-column>
+            <el-table-column label="数据更新时间" min-width="155"><template #default="scope">{{ formatTime(scope.row.data_updated_at) }}</template></el-table-column>
           </el-table>
-        </el-card>
+        </div>
+      </section>
 
-        <el-card class="section-card" shadow="never">
-          <template #header>
-            <div class="section-header">
-              <div class="section-title">规则管理中心</div>
-              <el-button type="primary" @click="openRuleDialog()">新建规则</el-button>
-            </div>
-          </template>
-          <el-table :data="rules" stripe>
-            <el-table-column prop="name" label="规则名称" min-width="160" />
-            <el-table-column label="轮巡间隔" width="100"><template #default="scope">{{ scope.row.interval_minutes }} 分钟</template></el-table-column>
-            <el-table-column label="统计周期" width="110"><template #default="scope">{{ scope.row.stat_window === 'TODAY' ? '当天累计' : scope.row.stat_window }}</template></el-table-column>
-            <el-table-column label="最低消耗" width="110"><template #default="scope">¥{{ money(scope.row.min_spend) }}</template></el-table-column>
-            <el-table-column label="ROI 条件" width="120"><template #default="scope">{{ operatorText(scope.row.roi_operator) }} {{ roiText(scope.row.roi_threshold) }}</template></el-table-column>
-            <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.enabled ? 'success' : 'info'">{{ scope.row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
-            <el-table-column label="自动执行" width="110"><template #default><el-tag type="warning">关闭</el-tag></template></el-table-column>
-            <el-table-column label="版本" width="75"><template #default="scope">v{{ scope.row.version }}</template></el-table-column>
-            <el-table-column label="操作" width="90" fixed="right"><template #default="scope"><el-button link type="primary" @click="openRuleDialog(scope.row)">编辑</el-button></template></el-table-column>
+      <section id="rules" class="content-section">
+        <div class="section-heading"><div><div class="eyebrow">AUTOMATION RULES</div><h2>监控规则</h2><p>按账户或计划指定监控范围，每条规则独立配置阈值和频率。</p></div><el-button type="primary" size="large" @click="openRuleDialog()">＋ 新建规则</el-button></div>
+        <div class="rule-grid">
+          <article v-for="rule in rules" :key="rule.id" class="rule-card">
+            <div class="rule-card-top"><span class="rule-icon">⌁</span><el-tag :type="rule.enabled ? 'success' : 'info'" effect="light" round>{{ rule.enabled ? '运行中' : '已停用' }}</el-tag></div>
+            <h3>{{ rule.name }}</h3><p class="rule-scope">{{ planScopeText(rule) }}</p>
+            <div class="rule-condition"><span>消耗 ≥ ¥{{ money(rule.min_spend) }}</span><b>·</b><span>ROI {{ operatorText(rule.roi_operator) }} {{ roiText(rule.roi_threshold) }}</span></div>
+            <div class="rule-meta"><span>每 {{ rule.interval_minutes }} 分钟检查</span><span>版本 v{{ rule.version }}</span></div>
+            <div class="rule-card-bottom"><span class="safe-label">仅告警 · 自动执行关闭</span><el-button text type="primary" @click="openRuleDialog(rule)">编辑规则 →</el-button></div>
+          </article>
+          <div v-if="rules.length === 0" class="empty-panel">还没有监控规则，创建第一条规则开始盯盘。</div>
+        </div>
+      </section>
+
+      <section id="alerts" class="content-section alerts-section">
+        <div class="section-heading"><div><div class="eyebrow">ATTENTION CENTER</div><h2>异常告警</h2><p>先确认，再处理；所有状态变更都会留下操作记录。</p></div><span class="alert-counter">{{ openAlerts }} 条待处理</span></div>
+        <div class="filter-bar"><el-segmented v-model="alertStatusFilter" :options="[{label:'待处理',value:'OPEN'},{label:'已确认',value:'ACKNOWLEDGED'},{label:'已关闭',value:'RESOLVED'},{label:'全部',value:'ALL'}]" /></div>
+        <div class="table-card">
+          <el-table :data="filteredAlerts" stripe empty-text="当前筛选下没有告警">
+            <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><strong>{{ scope.row.title }}</strong><span>{{ scope.row.message }}</span></div></template></el-table-column>
+            <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
+            <el-table-column label="状态" width="105"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'" effect="light" round>{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
+            <el-table-column label="发生时间" min-width="160"><template #default="scope">{{ formatTime(scope.row.created_at) }}</template></el-table-column>
+            <el-table-column label="操作" width="150" fixed="right"><template #default="scope"><div class="alert-actions"><el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button><el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button></div></template></el-table-column>
           </el-table>
-          <p class="table-tip">当前所有规则只生成告警。自动执行开关被强制关闭，规则编辑不会触发真实广告操作。</p>
-        </el-card>
+        </div>
+      </section>
+      <footer class="footer"><span>千川 AutoPilot</span><span>安全优先 · 当前仅使用本地 Mock 数据</span></footer>
+    </main>
 
-        <el-card class="section-card" shadow="never">
-          <template #header>
-            <div class="section-header">
-              <div class="section-title">异常告警</div>
-              <el-tag type="danger">待处理 {{ openAlerts() }}</el-tag>
-            </div>
-          </template>
-          <el-empty v-if="alerts.length === 0" description="暂无告警，点击“立即执行一轮检查”进行规则检查" />
-          <el-table v-else :data="alerts" stripe>
-            <el-table-column prop="title" label="告警标题" min-width="210" />
-            <el-table-column prop="plan_id" label="计划 ID" width="130" />
-            <el-table-column prop="message" label="触发详情" min-width="360" />
-            <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'">{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="150" fixed="right">
-              <template #default="scope">
-                <el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button>
-                <el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-        <div class="footnote">安全模式：当前仅生成告警，不会暂停、修改或恢复任何真实广告计划。</div>
-      </el-main>
-    </el-container>
-  </el-container>
-
-  <el-dialog v-model="dialogVisible" :title="editingRuleId ? '编辑监控规则' : '新建监控规则'" width="620px">
-    <el-form :model="ruleForm" label-width="125px">
-      <el-form-item label="规则名称"><el-input v-model="ruleForm.name" maxlength="128" /></el-form-item>
-      <el-form-item label="轮巡间隔"><el-input-number v-model="ruleForm.interval_minutes" :min="1" :max="1440" /><span class="unit">分钟</span></el-form-item>
-      <el-form-item label="统计周期"><el-select v-model="ruleForm.stat_window"><el-option label="当天累计" value="TODAY" /></el-select></el-form-item>
-      <el-form-item label="最低消耗"><el-input-number v-model="ruleForm.min_spend" :min="0" :precision="2" :step="10" /><span class="unit">元</span></el-form-item>
-      <el-form-item label="ROI 判断条件">
-        <el-select v-model="ruleForm.roi_operator" class="operator-select">
-          <el-option label="小于（<）" value="LT" />
-          <el-option label="小于等于（≤）" value="LTE" />
-          <el-option label="大于（>）" value="GT" />
-          <el-option label="大于等于（≥）" value="GTE" />
-        </el-select>
-        <el-input-number v-model="ruleForm.roi_threshold" :min="0" :precision="2" :step="0.1" />
-      </el-form-item>
-      <el-form-item label="触发动作"><el-tag type="warning">暂停计划（当前仅告警）</el-tag></el-form-item>
-      <el-form-item label="数据最大时效"><el-input-number v-model="ruleForm.data_max_age_minutes" :min="1" :max="1440" /><span class="unit">分钟，超时只告警</span></el-form-item>
-      <el-form-item label="冷却时间"><el-input-number v-model="ruleForm.cooldown_minutes" :min="0" :max="10080" /><span class="unit">分钟</span></el-form-item>
-      <el-form-item label="优先级"><el-input-number v-model="ruleForm.priority" :min="1" :max="10000" /></el-form-item>
-      <el-form-item label="启用规则"><el-switch v-model="ruleForm.enabled" /></el-form-item>
-      <el-form-item label="自动执行"><el-switch :model-value="false" disabled /><span class="unit">开发阶段强制关闭</span></el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="savingRule" @click="saveRule">保存规则</el-button>
-    </template>
-  </el-dialog>
+    <el-dialog v-model="dialogVisible" :title="editingRuleId ? '编辑监控规则' : '创建监控规则'" width="680px" class="rule-dialog" destroy-on-close>
+      <div class="dialog-intro">定义这条规则需要关注的投放范围和触发条件。</div>
+      <el-form :model="ruleForm" label-position="top" class="rule-form">
+        <el-form-item label="规则名称"><el-input v-model="ruleForm.name" maxlength="128" placeholder="例如：主账户 ROI 止损" /></el-form-item>
+        <div class="form-two-col">
+          <el-form-item label="监控账户"><el-select :model-value="ruleForm.account_ids" multiple clearable collapse-tags collapse-tags-tooltip placeholder="不选则监控全部账户" @update:model-value="onRuleAccountsChange"><el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" /></el-select><small>留空表示全部账户。</small></el-form-item>
+          <el-form-item label="指定计划"><el-select v-model="ruleForm.ad_plan_ids" multiple clearable collapse-tags collapse-tags-tooltip placeholder="不选则监控所选账户全部计划"><el-option v-for="plan in availableRulePlans" :key="plan.id" :label="`${plan.plan_name}（${plan.plan_id}）`" :value="plan.id" /></el-select><small>可选；留空表示所选账户下全部计划。</small></el-form-item>
+        </div>
+        <div class="form-two-col">
+          <el-form-item label="轮巡间隔"><el-input-number v-model="ruleForm.interval_minutes" :min="1" :max="1440" /><small>每隔多少分钟检查一次。</small></el-form-item>
+          <el-form-item label="统计周期"><el-select v-model="ruleForm.stat_window"><el-option label="当天累计" value="TODAY" /></el-select><small>与平台报表统计口径保持一致。</small></el-form-item>
+        </div>
+        <div class="form-two-col">
+          <el-form-item label="最低消耗（元）"><el-input-number v-model="ruleForm.min_spend" :min="0" :precision="2" :step="10" /></el-form-item>
+          <el-form-item label="ROI 判断条件"><div class="inline-number"><el-select v-model="ruleForm.roi_operator"><el-option label="小于" value="LT" /><el-option label="小于等于" value="LTE" /><el-option label="大于" value="GT" /><el-option label="大于等于" value="GTE" /></el-select><el-input-number v-model="ruleForm.roi_threshold" :min="0" :precision="2" :step="0.1" /></div></el-form-item>
+        </div>
+        <div class="form-two-col">
+          <el-form-item label="数据最大时效（分钟）"><el-input-number v-model="ruleForm.data_max_age_minutes" :min="1" :max="1440" /><small>超过时效只生成数据异常告警。</small></el-form-item>
+          <el-form-item label="告警冷却（分钟）"><el-input-number v-model="ruleForm.cooldown_minutes" :min="0" :max="10080" /><small>用于后续告警频率控制。</small></el-form-item>
+        </div>
+        <div class="form-two-col">
+          <el-form-item label="优先级"><el-input-number v-model="ruleForm.priority" :min="1" :max="10000" /><small>数值越小，优先级越高。</small></el-form-item>
+          <el-form-item label="规则状态"><el-switch v-model="ruleForm.enabled" inline-prompt active-text="启用" inactive-text="停用" /></el-form-item>
+        </div>
+        <div class="safety-callout"><span class="safety-icon">✓</span><div><strong>安全保护已开启</strong><p>当前规则只生成告警，不会暂停、修改或恢复任何广告计划。自动执行暂不可用。</p></div></div>
+      </el-form>
+      <template #footer><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="savingRule" @click="saveRule">保存规则</el-button></template>
+    </el-dialog>
+  </div>
 </template>
 
 <style>
+:root { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif; color: #1d1d1f; background: #f5f5f7; font-synthesis: none; }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Inter, "Microsoft YaHei", sans-serif; color: #202938; background: #f4f6fa; }
-.layout { min-height: 100vh; }
-.sidebar { background: #172235; color: white; }
-.brand { padding: 24px 18px 8px; font-size: 17px; font-weight: 700; }
-.mode-label { padding: 0 18px 20px; font-size: 12px; color: #92a1b7; }
-.menu { border-right: 0; background: transparent; }
-.menu .el-menu-item { color: #c6d0df; }
-.menu .el-menu-item.is-active { color: #fff; background: #2b3d59; }
-.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: #fff; border-bottom: 1px solid #e8edf4; }
-.header-subtitle { margin-left: 12px; color: #8a95a6; font-size: 13px; }
-.header-actions { display: flex; align-items: center; gap: 10px; }
-.page-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-.page-heading h2 { margin: 4px 0 8px; }
-.page-heading p { color: #8490a2; font-size: 13px; margin: 0; }
-.metrics { margin-bottom: 18px; }
-.metric-label { color: #778397; font-size: 13px; }
-.metric { margin-top: 12px; font-size: 25px; font-weight: 700; }
-.section-card { margin-bottom: 18px; }
-.section-title { font-weight: 650; }
-.section-header { display: flex; align-items: center; justify-content: space-between; }
-.table-tip { color: #8b96a7; font-size: 12px; margin: 12px 0 0; }
-.unit { color: #8b96a7; margin-left: 10px; font-size: 12px; }
-.operator-select { width: 165px; margin-right: 10px; }
-.danger { color: #e45656; }
-.footnote { color: #8b96a7; font-size: 12px; padding: 4px 2px 20px; }
-@media (max-width: 900px) {
-  .sidebar { width: 160px !important; }
-  .header { height: auto; min-height: 60px; padding: 12px; flex-wrap: wrap; }
-  .header-actions { flex-wrap: wrap; }
+body { margin: 0; min-width: 320px; background: #f5f5f7; }
+.app-shell { min-height: 100vh; color: #1d1d1f; }
+.topbar { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.82); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgba(0,0,0,.06); }
+.topbar-inner { max-width: 1440px; min-height: 58px; margin: 0 auto; padding: 0 34px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
+.brand { display: inline-flex; align-items: center; gap: 9px; color: #1d1d1f; text-decoration: none; font-size: 15px; font-weight: 650; white-space: nowrap; }
+.brand-mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: #fff; background: #0071e3; font-size: 15px; font-weight: 700; }
+.main-nav { display: flex; align-items: center; gap: 30px; height: 58px; }
+.main-nav button { height: 100%; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: #6e6e73; font-size: 13px; cursor: pointer; }
+.main-nav button:hover, .main-nav button.active { color: #1d1d1f; }
+.main-nav button.active { border-bottom-color: #0071e3; }
+.top-actions { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.system-state { display: inline-flex; align-items: center; gap: 7px; color: #6e6e73; font-size: 12px; }
+.system-state i, .safe-note i { width: 7px; height: 7px; border-radius: 50%; background: #30b36b; display: inline-block; }
+.refresh-button { color: #0071e3 !important; }
+.main-content { max-width: 1320px; margin: 0 auto; padding: 0 34px 36px; }
+.hero-section { padding: 76px 0 46px; scroll-margin-top: 80px; }
+.eyebrow { color: #86868b; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
+.hero-heading { display: flex; justify-content: space-between; align-items: end; gap: 30px; margin-top: 20px; }
+.hero-heading h1 { margin: 0; font-size: clamp(42px, 5.4vw, 68px); line-height: 1.08; letter-spacing: -.055em; font-weight: 700; }
+.hero-copy { margin: 20px 0 0; color: #6e6e73; font-size: 17px; line-height: 1.7; }
+.hero-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-bottom: 7px; }
+.hero-actions .el-button { height: 46px; padding: 0 22px; border-radius: 24px; font-size: 14px; }
+.button-arrow { margin-left: 12px; font-size: 18px; }
+.safe-note { display: inline-flex; align-items: center; gap: 7px; color: #86868b; font-size: 11px; }
+.hero-panel { margin-top: 54px; padding: 30px 34px 28px; border-radius: 25px; color: #fff; background: radial-gradient(ellipse at 85% 0%, rgba(49,112,202,.42), transparent 38%), linear-gradient(120deg, #161d2a, #222c3d 58%, #1b2433); box-shadow: 0 18px 45px rgba(20,32,52,.12); }
+.hero-panel-top { display: flex; justify-content: space-between; align-items: start; gap: 20px; }
+.panel-kicker { color: #9baac0; font-size: 9px; letter-spacing: .16em; font-weight: 700; }
+.hero-panel h2 { margin: 8px 0 0; font-size: 20px; }
+.date-pill { padding: 7px 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 20px; color: #c1cad8; font-size: 11px; }
+.metric-grid { display: grid; grid-template-columns: repeat(4,1fr); margin-top: 32px; }
+.metric-item { display: flex; flex-direction: column; gap: 8px; padding: 0 26px; border-left: 1px solid rgba(255,255,255,.13); }
+.metric-item:first-child { padding-left: 0; border-left: 0; }
+.metric-item span { color: #b7c0ce; font-size: 12px; }
+.metric-item strong { font-size: 38px; line-height: 1.1; letter-spacing: -.04em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.metric-item small { color: #8f9bad; font-size: 11px; }
+.metric-alert strong { color: #ffb45d; }
+.content-section { padding: 58px 0 8px; scroll-margin-top: 82px; }
+.section-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 24px; }
+.section-heading h2 { margin: 9px 0 7px; font-size: 32px; letter-spacing: -.04em; }
+.section-heading p { margin: 0; color: #86868b; font-size: 13px; }
+.section-count { color: #86868b; font-size: 12px; }
+.filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 14px; }
+.filter-select { width: 210px; }
+.table-card { overflow: hidden; padding: 5px 12px 8px; border: 1px solid rgba(0,0,0,.045); border-radius: 19px; background: #fff; box-shadow: 0 5px 20px rgba(0,0,0,.025); }
+.el-table { --el-table-border-color: #f0f0f2; --el-table-header-bg-color: #fff; --el-table-row-hover-bg-color: #f8f8fa; color: #1d1d1f; }
+.el-table th.el-table__cell { color: #86868b; font-size: 11px; font-weight: 600; }
+.el-table td.el-table__cell { font-size: 12px; }
+.el-table .cell { padding-top: 7px; padding-bottom: 7px; }
+.plan-cell, .alert-cell { display: flex; flex-direction: column; gap: 5px; }
+.plan-cell strong, .alert-cell strong { color: #1d1d1f; font-size: 12px; font-weight: 620; }
+.plan-cell span, .alert-cell span { color: #86868b; font-size: 11px; line-height: 1.5; }
+.status-dot { display: inline-flex; align-items: center; gap: 7px; color: #6e6e73; white-space: nowrap; }
+.status-dot:before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #b8b8bd; }
+.status-dot.is-running:before { background: #30b36b; }
+.status-dot.is-paused:before { background: #a1a1a6; }
+.roi-low { color: #e34b4b; }
+.rule-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.rule-card { padding: 22px 24px 18px; border: 1px solid rgba(0,0,0,.045); border-radius: 19px; background: #fff; box-shadow: 0 5px 20px rgba(0,0,0,.025); transition: transform .2s ease, box-shadow .2s ease; }
+.rule-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0,0,0,.055); }
+.rule-card-top, .rule-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rule-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: #edf5ff; color: #0071e3; font-size: 23px; }
+.rule-card h3 { margin: 17px 0 5px; font-size: 18px; letter-spacing: -.025em; }
+.rule-scope { margin: 0; color: #86868b; font-size: 11px; }
+.rule-condition { display: flex; align-items: center; gap: 9px; margin-top: 20px; padding: 13px 14px; border-radius: 11px; background: #f5f5f7; color: #424245; font-size: 12px; }
+.rule-condition b { color: #b0b0b5; }
+.rule-meta { display: flex; justify-content: space-between; margin: 13px 0 17px; color: #86868b; font-size: 11px; }
+.rule-card-bottom { border-top: 1px solid #f0f0f2; padding-top: 12px; }
+.safe-label { color: #86868b; font-size: 10px; }
+.rule-card-bottom .el-button { padding-right: 0; }
+.empty-panel { grid-column: 1/-1; padding: 42px; border-radius: 18px; background: #fff; text-align: center; color: #86868b; font-size: 13px; }
+.alert-counter { padding: 8px 13px; border-radius: 18px; color: #c34b35; background: #fff0ed; font-size: 11px; white-space: nowrap; }
+.alert-actions { display: flex; gap: 8px; }
+.footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 64px; padding: 22px 0 4px; border-top: 1px solid #e5e5e7; color: #a1a1a6; font-size: 10px; }
+.dialog-intro { margin: -8px 0 22px; color: #86868b; font-size: 12px; }
+.rule-form .el-form-item { margin-bottom: 18px; }
+.rule-form .el-form-item__label { color: #424245; font-size: 12px; font-weight: 600; padding-bottom: 5px; }
+.rule-form .el-select, .rule-form .el-input { width: 100%; }
+.rule-form .el-input-number { width: 100%; }
+.rule-form small { display: block; margin-top: 6px; color: #a1a1a6; font-size: 10px; line-height: 1.5; }
+.form-two-col { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.inline-number { display: flex; width: 100%; gap: 8px; }
+.inline-number .el-select { width: 46%; }
+.inline-number .el-input-number { flex: 1; }
+.safety-callout { display: flex; gap: 12px; margin-top: 5px; padding: 15px; border: 1px solid #d9eee1; border-radius: 13px; background: #f3fbf6; }
+.safety-icon { display: grid; place-items: center; flex: 0 0 23px; height: 23px; border-radius: 50%; background: #d8f2e1; color: #168447; font-size: 13px; font-weight: 700; }
+.safety-callout strong { color: #216b42; font-size: 12px; }
+.safety-callout p { margin: 4px 0 0; color: #62816d; font-size: 11px; line-height: 1.6; }
+.el-dialog { border-radius: 20px !important; overflow: hidden; }
+.el-dialog__header { padding: 23px 25px 10px !important; }
+.el-dialog__title { font-size: 19px; font-weight: 650; }
+.el-dialog__body { padding: 14px 25px 18px !important; }
+.el-dialog__footer { padding: 12px 25px 22px !important; }
+@media (max-width: 850px) {
+  .topbar-inner { padding: 0 18px; gap: 14px; }
+  .main-nav { gap: 15px; }
+  .system-state { display: none; }
+  .main-content { padding: 0 20px 28px; }
+  .hero-section { padding-top: 56px; }
+  .hero-heading { align-items: start; flex-direction: column; }
+  .hero-actions { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .hero-panel { margin-top: 35px; }
+  .metric-item { padding: 0 16px; }
+}
+@media (max-width: 600px) {
+  .topbar-inner { min-height: 54px; padding: 0 10px; gap: 8px; }
+  .brand { font-size: 11px; gap: 5px; }
+  .brand-mark { width: 22px; height: 22px; }
+  .main-nav { gap: 9px; overflow-x: auto; }
+  .main-nav button { font-size: 10px; white-space: nowrap; }
+  .top-actions { gap: 0; }
+  .refresh-button { font-size: 10px; padding: 5px; }
+  .main-content { padding: 0 14px 24px; }
+  .hero-section { padding: 43px 0 24px; }
+  .hero-heading h1 { font-size: 42px; }
+  .hero-copy { font-size: 13px; }
+  .hero-actions { gap: 10px; }
+  .safe-note { font-size: 10px; }
+  .hero-panel { padding: 22px 18px; border-radius: 19px; }
+  .hero-panel h2 { font-size: 17px; }
+  .date-pill { font-size: 9px; padding: 6px 8px; }
+  .metric-grid { grid-template-columns: repeat(2,1fr); row-gap: 22px; margin-top: 24px; }
+  .metric-item { padding: 0 12px; }
+  .metric-item:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .metric-item strong { font-size: 31px; }
+  .content-section { padding-top: 43px; }
+  .section-heading { align-items: start; flex-direction: column; gap: 14px; }
+  .section-heading h2 { font-size: 27px; }
+  .section-heading p { font-size: 11px; line-height: 1.6; }
+  .filter-bar { align-items: stretch; flex-direction: column; }
+  .filter-select { width: 100%; }
+  .table-card { padding: 3px 5px; border-radius: 14px; }
+  .rule-grid { grid-template-columns: 1fr; }
+  .rule-card { padding: 18px; }
+  .footer { flex-direction: column; gap: 7px; margin-top: 42px; }
+  .form-two-col { grid-template-columns: 1fr; gap: 0; }
+  .el-dialog { width: calc(100vw - 24px) !important; margin-top: 5vh !important; }
+  .el-dialog__body { max-height: 70vh; overflow-y: auto; }
 }
 </style>
