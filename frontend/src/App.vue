@@ -393,7 +393,7 @@ onMounted(() => loadDashboard())
             </div>
             <div class="analytics-subheading"><h3>计划明细</h3><span>{{ analyticsData.plans.length }} 条</span></div>
             <div class="table-card">
-              <el-table height="520" :data="analyticsData.plans" stripe empty-text="暂无计划数据">
+              <el-table class="data-table" :fit="false" height="520" :data="analyticsData.plans" stripe empty-text="暂无计划数据">
                 <el-table-column label="计划" min-width="210"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
                 <el-table-column prop="account_name" label="账户" min-width="125" />
                 <el-table-column label="状态" width="95"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
@@ -416,7 +416,7 @@ onMounted(() => loadDashboard())
           <el-segmented v-model="planStatusFilter" :options="[{label:'全部',value:'ALL'},{label:'投放中',value:'RUNNING'},{label:'已暂停',value:'PAUSED'}]" />
         </div>
         <div class="table-card">
-          <el-table height="520" :data="filteredPlans" stripe empty-text="没有符合条件的广告计划">
+          <el-table class="data-table" :fit="false" height="520" :data="filteredPlans" stripe empty-text="没有符合条件的广告计划">
             <el-table-column label="计划" min-width="230"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
             <el-table-column label="账户" min-width="130"><template #default="scope">{{ accountName(scope.row.account_id) }}</template></el-table-column>
             <el-table-column label="状态" width="105"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
@@ -462,13 +462,13 @@ onMounted(() => loadDashboard())
           </div>
         </div>
         <div class="table-card">
-          <el-table height="520" ref="alertTableRef" :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
+          <el-table class="data-table" :fit="false" height="520" ref="alertTableRef" :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
             <el-table-column type="selection" width="46" :selectable="isAlertSelectable" />
             <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><el-button class="alert-title-button" link type="primary" @click="openAlertDetail(scope.row)">{{ scope.row.title }}</el-button><span>{{ scope.row.message }}</span></div></template></el-table-column>
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
             <el-table-column label="状态" width="105"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'danger' : scope.row.status === 'ACKNOWLEDGED' ? 'warning' : 'success'" effect="light" round>{{ alertStatusLabel(scope.row.status) }}</el-tag></template></el-table-column>
             <el-table-column label="发生时间" min-width="160"><template #default="scope">{{ formatTime(scope.row.created_at) }}</template></el-table-column>
-            <el-table-column label="操作" width="170" fixed="right"><template #default="scope"><div class="alert-actions"><el-button link type="primary" @click="openAlertDetail(scope.row)">详情</el-button><el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button><el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button></div></template></el-table-column>
+            <el-table-column label="操作" width="220" fixed="right"><template #default="scope"><div class="alert-actions"><el-button link type="primary" @click="openAlertDetail(scope.row)">详情</el-button><el-button v-if="scope.row.status === 'OPEN'" link type="primary" @click="updateAlert(scope.row, 'acknowledge')">确认</el-button><el-button v-if="scope.row.status !== 'RESOLVED'" link type="success" @click="updateAlert(scope.row, 'resolve')">关闭</el-button></div></template></el-table-column>
           </el-table>
         </div>
         <div v-if="filteredAlerts.length" class="pagination-wrap">
@@ -507,7 +507,7 @@ onMounted(() => loadDashboard())
           <el-button @click="logAccountFilter = null; logPlanFilter = ''; logOperationFilter = 'ALL'; logResultFilter = 'ALL'; applyLogFilters()">重置</el-button>
         </div>
         <div v-loading="operationLogsLoading" class="table-card">
-          <el-table height="520" :data="operationLogs" stripe empty-text="暂无操作记录">
+          <el-table class="data-table" :fit="false" height="520" :data="operationLogs" stripe empty-text="暂无操作记录">
             <el-table-column prop="created_at" label="发生时间" min-width="170"><template #default="scope">{{ formatTime(scope.row.created_at) }}</template></el-table-column>
             <el-table-column prop="account_name" label="账户" min-width="145" />
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
@@ -988,5 +988,109 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
 .diagnosis-list ol,.diagnosis-limitations ul{padding-left:19px;margin:8px 0 0;color:#536074;font-size:12px;line-height:1.8}
 .diagnosis-limitations{padding:12px;border-radius:12px;background:#f1f4f8}
 .diagnosis-result>small{display:block;margin-top:14px;color:#8a93a3;font-size:11px}
+
+
+/* Table layout refinement: preserve column widths and keep action controls readable. */
+.table-card {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e8e9ed;
+  border-radius: 16px;
+  background: #fff;
+}
+.table-card > .data-table {
+  width: 100%;
+  min-width: 0;
+  --el-table-border-color: #eceef2;
+  --el-table-header-bg-color: #f5f6f8;
+  --el-table-row-hover-bg-color: #f7f9fc;
+}
+.data-table .el-table__header-wrapper th.el-table__cell,
+.data-table .el-table__fixed-header-wrapper th.el-table__cell {
+  height: 46px;
+  padding: 0 12px;
+  color: #596273;
+  background: #f5f6f8 !important;
+  border-bottom: 1px solid #e8eaf0;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.data-table td.el-table__cell {
+  height: 58px;
+  padding: 7px 12px;
+}
+.data-table .cell {
+  padding: 0;
+  line-height: 1.45;
+  overflow: visible;
+}
+.data-table .el-table__body-wrapper,
+.data-table .el-table__header-wrapper {
+  min-width: 0;
+}
+.data-table .el-table__body-wrapper {
+  overflow-x: auto;
+}
+.data-table .el-table__inner-wrapper::before {
+  height: 0;
+}
+.data-table .el-table__fixed,
+.data-table .el-table__fixed-right {
+  height: auto !important;
+  bottom: 8px !important;
+  box-shadow: none;
+}
+.data-table .el-table__fixed-right::before {
+  background: #e8eaf0;
+}
+.data-table .el-table__fixed-right-patch {
+  background: #f5f6f8;
+}
+.data-table .el-table__fixed-right .el-table__fixed-header-wrapper th,
+.data-table .el-table__fixed .el-table__fixed-header-wrapper th {
+  background: #f5f6f8 !important;
+}
+.alert-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 9px;
+  min-width: 190px;
+  white-space: nowrap;
+}
+.alert-actions .el-button {
+  flex: 0 0 auto;
+  min-width: 38px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+.data-table .el-button.is-link {
+  height: 30px;
+  min-height: 30px;
+  line-height: 30px;
+}
+.plan-cell,
+.alert-cell {
+  min-width: 0;
+}
+.plan-cell strong,
+.alert-cell strong,
+.plan-cell span,
+.alert-cell span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .table-card {
+    border-radius: 13px;
+  }
+  .data-table .el-table__header-wrapper th.el-table__cell,
+  .data-table td.el-table__cell {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
 
 </style>
