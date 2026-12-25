@@ -73,7 +73,7 @@ const formatTime = (value: string) => {
   if (!value) return '—'
   // MySQL DATETIME is stored as UTC without a timezone suffix; parse it as UTC,
   // then let the browser display it in the user's local timezone.
-  const normalized = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(value)
+  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)
     ? value
     : value.replace(' ', 'T') + 'Z'
   const date = new Date(normalized)
