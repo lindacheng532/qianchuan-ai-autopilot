@@ -11,7 +11,7 @@ type Rule = { id: number; name: string; interval_minutes: number; stat_window: s
 const apiStatus = ref('检测中')
 const loading = ref(false)
 const monitorLoading = ref(false)
-const savingRule = ref(false)
+const savingRule = ref(false)\nconst mockDialogVisible = ref(false)\nconst savingMock = ref(false)\nconst selectedMockPlan = ref<Plan | null>(null)\nconst mockForm = ref({ spend: 120, roi: 1.2, data_age_minutes: 0, status: 'RUNNING' })
 const accounts = ref<Account[]>([])
 const plans = ref<Plan[]>([])
 const alerts = ref<Alert[]>([])
@@ -130,6 +130,33 @@ async function saveRule() {
   } finally { savingRule.value = false }
 }
 
+function openMockDialog(plan: Plan) {
+  if (!accounts.value.find(a => a.id === plan.account_id)?.is_mock) {
+    ElMessage.warning('安全限制：仅支持修改 Mock 账户下的计划')
+    return
+  }
+  selectedMockPlan.value = plan
+  mockForm.value = {
+    spend: Number(plan.spend), roi: Number(plan.roi),
+    data_age_minutes: Math.max(0, Math.floor((Date.now() - new Date(plan.data_updated_at).getTime()) / 60000)),
+    status: plan.status,
+  }
+  mockDialogVisible.value = true
+}
+
+async function saveMockData() {
+  if (!selectedMockPlan.value) return
+  savingMock.value = true
+  try {
+    await axios.patch(`/api/v1/plans/${selectedMockPlan.value.plan_id}/mock-data`, mockForm.value)
+    ElMessage.success('Mock 数据已更新')
+    mockDialogVisible.value = false
+    await loadDashboard(true)
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '更新 Mock 数据失败')
+  } finally { savingMock.value = false }
+}
+
 function goTo(section: string) {
   activeSection.value = section
   document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -189,6 +216,7 @@ onMounted(() => loadDashboard())
             <el-table-column label="成交金额" width="120" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
             <el-table-column label="ROI" width="95" align="right"><template #default="scope"><strong :class="{ 'roi-low': Number(scope.row.roi) < 1.5 && Number(scope.row.spend) >= 100 }">{{ roiText(scope.row.roi) }}</strong></template></el-table-column>
             <el-table-column label="数据更新时间" min-width="155"><template #default="scope">{{ formatTime(scope.row.data_updated_at) }}</template></el-table-column>
+            <el-table-column label="Mock 测试" width="115" fixed="right"><template #default="scope"><el-button v-if="scope.row.is_mock" link type="primary" @click="openMockDialog(scope.row)">编辑测试数据</el-button><span v-else>—</span></template></el-table-column>
           </el-table>
         </div>
       </section>
@@ -252,6 +280,25 @@ onMounted(() => loadDashboard())
       <template #footer><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="savingRule" @click="saveRule">保存规则</el-button></template>
     </el-dialog>
   </div>
+
+    <el-dialog v-model="mockDialogVisible" title="Mock 数据测试面板" width="560px" destroy-on-close>
+      <div v-if="selectedMockPlan" class="dialog-intro">
+        当前计划：<strong>{{ selectedMockPlan.plan_name }}</strong>（{{ selectedMockPlan.plan_id }}）
+        <p>仅修改本地 Mock 数据；成交金额将按消耗 × ROI 自动计算。</p>
+      </div>
+      <el-form :model="mockForm" label-position="top">
+        <div class="form-two-col">
+          <el-form-item label="当天累计消耗（元）"><el-input-number v-model="mockForm.spend" :min="0" :precision="2" :step="20" /></el-form-item>
+          <el-form-item label="ROI"><el-input-number v-model="mockForm.roi" :min="0" :precision="2" :step="0.1" /></el-form-item>
+        </div>
+        <div class="form-two-col">
+          <el-form-item label="数据距现在（分钟）"><el-input-number v-model="mockForm.data_age_minutes" :min="0" :max="10080" /><small>0 表示刚刚更新；大于规则时效将触发数据过期告警。</small></el-form-item>
+          <el-form-item label="计划状态"><el-select v-model="mockForm.status"><el-option label="投放中" value="RUNNING" /><el-option label="已暂停" value="PAUSED" /></el-select></el-form-item>
+        </div>
+      </el-form>
+      <div class="safety-callout"><span class="safety-icon">✓</span><div><strong>只改 Mock 数据</strong><p>保存不会执行暂停、恢复或其他广告平台操作。</p></div></div>
+      <template #footer><el-button @click="mockDialogVisible = false">取消</el-button><el-button type="primary" :loading="savingMock" @click="saveMockData">保存测试数据</el-button></template>
+    </el-dialog>
 </template>
 
 <style>
