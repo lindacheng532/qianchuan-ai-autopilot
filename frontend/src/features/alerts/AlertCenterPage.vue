@@ -4,7 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { getAlertDiagnosis } from '../../services/api/diagnostics'
 import { batchTransitionAlerts, transitionAlert } from '../../services/api/alerts'
 import { alertStatusLabel, formatTime } from '../../utils/formatters'
-import type { Account, Alert, Diagnosis } from '../../types/domain'
+import type { Account, Alert, Diagnosis } from '../../types/domain'\nimport { getErrorMessage } from '../../utils/errors'
 
 const props = defineProps<{
   alerts: Alert[]
