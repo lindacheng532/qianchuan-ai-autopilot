@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
+import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 type Account = { id: number; account_id: string; account_name: string; status: string; is_mock: boolean }
@@ -11,6 +12,8 @@ type OperationLog = { id: number; account_id: number; account_name: string; plan
 type AnalyticsPlan = { id: number; account_id: number; account_name: string; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string; data_age_minutes: number; data_freshness: string }
 type AnalyticsAccount = { account_id: number; account_name: string; plan_count: number; running_plan_count: number; total_spend: string; total_revenue: string; overall_roi: string | null }
 type AnalyticsData = { stat_window: string; freshness_threshold_minutes: number; summary: { account_count: number; plan_count: number; running_plan_count: number; total_spend: string; total_revenue: string; overall_roi: string | null }; accounts: AnalyticsAccount[]; plans: AnalyticsPlan[]; read_only: boolean }
+type MetricSnapshot = { id: number; account_id: number; account_name: string; ad_plan_id: number; plan_id: string; plan_name: string; stat_window: string; spend: string; revenue: string; roi: string; source_updated_at: string | null; captured_at: string; capture_bucket: string; quality_status: string; quality_flags: string[]; is_mock: boolean }
+type MetricSnapshotData = { items: MetricSnapshot[]; total: number; limit: number; start_at: string; end_at: string; read_only: boolean; metric_semantics: string }
 type Diagnosis = { alert_id: number; alert_status: string; account_name: string | null; plan_id: string; plan_name: string | null; diagnosis_type: string; summary: string; evidence: { label: string; value: string | number }[]; recommendations: string[]; limitations: string[]; generated_at: string; mode: string }
 
 const apiStatus = ref('检测中')
@@ -46,6 +49,12 @@ const analyticsLoading = ref(false)
 const analyticsData = ref<AnalyticsData | null>(null)
 const analyticsAccountFilter = ref<number | null>(null)
 const analyticsStatusFilter = ref('ALL')
+const snapshotLoading = ref(false)
+const snapshotData = ref<MetricSnapshotData | null>(null)
+const snapshotPlanFilter = ref('')
+const snapshotRange = ref('7d')
+const snapshotChartRef = ref<HTMLDivElement | null>(null)
+let snapshotChart: echarts.ECharts | null = null
 const operationLogs = ref<OperationLog[]>([])
 const operationLogsTotal = ref(0)
 const operationLogsLoading = ref(false)
@@ -134,10 +143,85 @@ async function loadAnalytics() {
       status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value,
     } })
     analyticsData.value = response.data
+    const availablePlans = analyticsData.value?.plans || []
+    if (!availablePlans.some(plan => plan.plan_id === snapshotPlanFilter.value)) {
+      snapshotPlanFilter.value = availablePlans[0]?.plan_id || ''
+    }
+    await loadSnapshotTrend()
   } catch (error: any) {
     ElMessage.error(error?.response?.data?.detail || '读取经营分析失败')
   } finally {
     analyticsLoading.value = false
+  }
+}
+
+function utcTimestamp(value: string) {
+  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : value.replace(' ', 'T') + 'Z'
+  return new Date(normalized).getTime()
+}
+
+function renderSnapshotChart() {
+  if (!snapshotChartRef.value) return
+  if (!snapshotChart) snapshotChart = echarts.init(snapshotChartRef.value)
+  const items = snapshotData.value?.items || []
+  const warningPoints = items.filter(item => item.quality_status !== 'OK')
+  snapshotChart.setOption({
+    animation: false,
+    color: ['#3478f6', '#20a477', '#e39a36'],
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross' },
+      formatter: (params: any) => {
+        const rows = Array.isArray(params) ? params : [params]
+        const timestamp = Number(rows[0]?.axisValue)
+        const matched = items.find(item => utcTimestamp(item.captured_at) === timestamp)
+        const heading = new Date(timestamp).toLocaleString('zh-CN', { hour12: false })
+        const values = rows.map(row => `${row.marker}${row.seriesName}：${Number(row.value[1]).toFixed(2)}`).join('<br/>')
+        const quality = matched?.quality_flags?.length ? `<br/>数据质量：${matched.quality_flags.join('、')}` : ''
+        return `${heading}<br/>${values}${quality}`
+      },
+    },
+    legend: { top: 8, right: 12, textStyle: { color: '#737780', fontSize: 11 } },
+    grid: { left: 62, right: 62, top: 48, bottom: 42 },
+    xAxis: { type: 'time', axisLabel: { color: '#858b96' }, axisLine: { lineStyle: { color: '#e6e9ef' } } },
+    yAxis: [
+      { type: 'value', name: '金额（元）', axisLabel: { color: '#858b96' }, splitLine: { lineStyle: { color: '#edf0f4' } } },
+      { type: 'value', name: 'ROI', position: 'right', axisLabel: { color: '#858b96' }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: '消耗', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 0, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.spend)]), markPoint: { symbolSize: 42, label: { formatter: '异常' }, itemStyle: { color: '#df6b58' }, data: warningPoints.map(item => ({ coord: [utcTimestamp(item.captured_at), Number(item.spend)], name: item.quality_flags.join(',') })) } },
+      { name: '成交金额', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 0, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.revenue)]) },
+      { name: 'ROI', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 1, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.roi)]) },
+    ],
+  }, true)
+}
+
+async function loadSnapshotTrend() {
+  if (!snapshotPlanFilter.value) {
+    snapshotData.value = null
+    await nextTick()
+    renderSnapshotChart()
+    return
+  }
+  snapshotLoading.value = true
+  try {
+    const endAt = new Date()
+    const days = snapshotRange.value === '24h' ? 1 : snapshotRange.value === '30d' ? 30 : 7
+    const startAt = new Date(endAt.getTime() - days * 24 * 60 * 60 * 1000)
+    const response = await axios.get('/api/v1/analytics/snapshots', { params: {
+      account_id: analyticsAccountFilter.value ?? undefined,
+      plan_id: snapshotPlanFilter.value,
+      start_at: startAt.toISOString(),
+      end_at: endAt.toISOString(),
+      limit: 2000,
+    } })
+    snapshotData.value = response.data
+    await nextTick()
+    renderSnapshotChart()
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '读取历史趋势失败')
+  } finally {
+    snapshotLoading.value = false
   }
 }
 
@@ -330,7 +414,16 @@ function onRuleAccountsChange(ids: number[]) {
   const allowed = new Set(plans.value.filter(p => ids.includes(p.account_id)).map(p => p.id))
   ruleForm.value.ad_plan_ids = ruleForm.value.ad_plan_ids.filter(id => allowed.has(id))
 }
-onMounted(() => loadDashboard())
+onMounted(() => {
+  loadDashboard()
+  window.addEventListener('resize', resizeSnapshotChart)
+})
+function resizeSnapshotChart() { snapshotChart?.resize() }
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', resizeSnapshotChart)
+  snapshotChart?.dispose()
+  snapshotChart = null
+})
 </script>
 
 <template>
@@ -404,6 +497,19 @@ onMounted(() => loadDashboard())
                 <el-table-column label="更新时间" min-width="155"><template #default="scope">{{ formatTime(scope.row.data_updated_at) }}</template></el-table-column>
               </el-table>
             </div>
+            <div class="analytics-subheading snapshot-heading"><h3>历史趋势</h3><span>每 30 分钟采集一次 · 仅展示原始观测值</span></div>
+            <div class="snapshot-toolbar">
+              <el-select v-model="snapshotPlanFilter" placeholder="选择广告计划" class="filter-select">
+                <el-option v-for="plan in analyticsData.plans" :key="plan.id" :label="plan.plan_name + '（' + plan.plan_id + '）'" :value="plan.plan_id" />
+              </el-select>
+              <el-segmented v-model="snapshotRange" :options="[{label:'近 24 小时',value:'24h'},{label:'近 7 天',value:'7d'},{label:'近 30 天',value:'30d'}]" />
+              <el-button type="primary" :loading="snapshotLoading" @click="loadSnapshotTrend">查询趋势</el-button>
+            </div>
+            <div v-loading="snapshotLoading" class="snapshot-chart-card">
+              <div v-if="snapshotData?.items.length" ref="snapshotChartRef" class="snapshot-chart"></div>
+              <div v-else class="empty-panel">暂无历史快照。定时采集任务每 30 分钟运行一次，首次采集后趋势图才会出现数据。</div>
+            </div>
+            <div class="analytics-note">口径说明：消耗、成交金额和 ROI 展示各采集时点的统计窗口累计值，不代表所选时间段的新增量。统计窗口变化、累计值回落、源数据过期或时间倒退会标记为质量异常，不据此计算负向增量。当前数据为 Mock。</div>
           </template>
           <div v-else class="empty-panel">点击“刷新分析”读取当前经营数据。</div>
         </div>
@@ -677,6 +783,10 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
 .status-dot.is-paused:before { background: #a1a1a6; }
 .roi-low { color: #e34b4b; }
 .analytics-overview { min-height: 180px; }
+.snapshot-heading { margin-top: 34px; }
+.snapshot-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:0 0 14px; }
+.snapshot-chart-card { min-height:220px; padding:12px; border:1px solid rgba(0,0,0,.05); border-radius:18px; background:#fff; box-shadow:0 5px 20px rgba(0,0,0,.025); }
+.snapshot-chart { width:100%; height:380px; }
 .analytics-kpis { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
 .analytics-kpis article,.analytics-account-card { padding: 19px 21px; border: 1px solid rgba(0,0,0,.05); border-radius: 16px; background: #fff; box-shadow: 0 5px 20px rgba(0,0,0,.025); }
 .analytics-kpis article { display:flex; flex-direction:column; gap:9px; }
@@ -875,6 +985,9 @@ body { margin: 0; min-width: 320px; background: #f5f5f7; }
   .rule-grid { grid-template-columns: 1fr; }
   .analytics-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .analytics-account-grid { grid-template-columns: 1fr; }
+  .snapshot-toolbar { align-items:stretch; flex-direction:column; }
+  .snapshot-toolbar .filter-select { width:100%; }
+  .snapshot-chart { height:300px; }
   .rule-card { padding: 18px; }
   .footer { flex-direction: column; gap: 7px; margin-top: 42px; }
   .form-two-col { grid-template-columns: 1fr; gap: 0; }
