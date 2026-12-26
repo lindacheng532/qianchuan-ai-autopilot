@@ -22,6 +22,7 @@
 | `app/services/product_center.py` | 店铺、商品、关联和成本版本业务规则 |
 | `app/models/products.py` | SQLAlchemy 商品中心数据模型（本期不改表结构） |
 | `tests/test_product_center.py` | 商品中心接口函数和业务规则测试 |
+| `tests/test_product_center_api_integration.py` | 通过 FastAPI TestClient 验证完整 HTTP + SQLite 业务流程 |
 
 依赖方向：API → Schema / Service → Model / Database。Service 不依赖 FastAPI Request。
 
@@ -164,6 +165,8 @@ Content-Type: application/json
 docker compose build backend
 docker compose run --rm --no-deps -v "$PWD/backend:/app" backend sh -c "pip install -r requirements-dev.txt && python -m pytest -q"
 ```
+
+商品中心端到端集成测试已纳入默认 pytest 收集范围，无需单独启动服务或手工创建测试数据。它使用独立 SQLite 测试库，通过真实 FastAPI 路由验证店铺/商品创建与查询、重复关联冲突、下架/重新上架、成本版本历史、指定时点查询和重叠区间拦截。测试结束后 SQLite 测试库自动销毁，不会修改本地 MySQL 中的业务数据。上述 pytest 命令会同时运行单元测试和该集成测试。
 
 API 服务更新后可执行：
 
