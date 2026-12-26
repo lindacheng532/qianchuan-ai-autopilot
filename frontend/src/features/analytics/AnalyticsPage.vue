@@ -23,6 +23,13 @@ const snapshotRange = ref('7d')
 const snapshotChartRef = ref<HTMLDivElement | null>(null)
 let snapshotChart: echarts.ECharts | null = null
 
+type SnapshotTooltipParam = {
+  axisValue?: string | number
+  marker?: string
+  seriesName?: string
+  value?: unknown
+}
+
 async function loadAnalytics() {
   analyticsLoading.value = true
   try {
