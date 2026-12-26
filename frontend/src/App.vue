@@ -4,18 +4,7 @@ import axios from 'axios'
 import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-type Account = { id: number; account_id: string; account_name: string; status: string; is_mock: boolean }
-type Plan = { id: number; account_id: number; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string }
-type Alert = { id: number; account_id: number; plan_id: string; rule_id: number | null; level: string; title: string; message: string; status: string; created_at: string }
-type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number; account_ids: number[] | null; ad_plan_ids: number[] | null }
-type OperationLog = { id: number; account_id: number; account_name: string; plan_id: string; operation: string; result: string; detail: Record<string, unknown>; created_at: string }
-type AnalyticsPlan = { id: number; account_id: number; account_name: string; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string; data_age_minutes: number; data_freshness: string }
-type AnalyticsAccount = { account_id: number; account_name: string; plan_count: number; running_plan_count: number; total_spend: string; total_revenue: string; overall_roi: string | null }
-type AnalyticsData = { stat_window: string; freshness_threshold_minutes: number; summary: { account_count: number; plan_count: number; running_plan_count: number; total_spend: string; total_revenue: string; overall_roi: string | null }; accounts: AnalyticsAccount[]; plans: AnalyticsPlan[]; read_only: boolean }
-type MetricSnapshot = { id: number; account_id: number; account_name: string; ad_plan_id: number; plan_id: string; plan_name: string; stat_window: string; spend: string; revenue: string; roi: string; source_updated_at: string | null; captured_at: string; capture_bucket: string; quality_status: string; quality_flags: string[]; is_mock: boolean }
-type MetricSnapshotData = { items: MetricSnapshot[]; total: number; limit: number; start_at: string; end_at: string; read_only: boolean; metric_semantics: string }
-type Diagnosis = { alert_id: number; alert_status: string; account_name: string | null; plan_id: string; plan_name: string | null; diagnosis_type: string; summary: string; evidence: { label: string; value: string | number }[]; recommendations: string[]; limitations: string[]; generated_at: string; mode: string }
-
+import type { Account, Plan, Alert, Rule, OperationLog, AnalyticsPlan, AnalyticsAccount, AnalyticsData, MetricSnapshot, MetricSnapshotData, Diagnosis } from './types/domain'
 const apiStatus = ref('检测中')
 const loading = ref(false)
 const monitorLoading = ref(false)
