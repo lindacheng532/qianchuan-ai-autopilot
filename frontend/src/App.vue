@@ -51,7 +51,7 @@ const analyticsAccountFilter = ref<number | null>(null)
 const analyticsStatusFilter = ref('ALL')
 const snapshotLoading = ref(false)
 const snapshotData = ref<MetricSnapshotData | null>(null)
-const snapshotPlanFilter = ref('')
+const snapshotPlanFilter = ref<number | null>(null)
 const snapshotRange = ref('7d')
 const snapshotChartRef = ref<HTMLDivElement | null>(null)
 let snapshotChart: echarts.ECharts | null = null
@@ -144,8 +144,8 @@ async function loadAnalytics() {
     } })
     analyticsData.value = response.data
     const availablePlans = analyticsData.value?.plans || []
-    if (!availablePlans.some(plan => plan.plan_id === snapshotPlanFilter.value)) {
-      snapshotPlanFilter.value = availablePlans[0]?.plan_id || ''
+    if (!availablePlans.some(plan => plan.id === snapshotPlanFilter.value)) {
+      snapshotPlanFilter.value = availablePlans[0]?.id ?? null
     }
     await loadSnapshotTrend()
   } catch (error: any) {
@@ -162,8 +162,9 @@ function utcTimestamp(value: string) {
 
 function renderSnapshotChart() {
   if (!snapshotChartRef.value) return
-  if (!snapshotChart) snapshotChart = echarts.init(snapshotChartRef.value)
   const items = snapshotData.value?.items || []
+  if (!items.length) { snapshotChart?.clear(); return }
+  if (!snapshotChart) snapshotChart = echarts.init(snapshotChartRef.value)
   const warningPoints = items.filter(item => item.quality_status !== 'OK')
   snapshotChart.setOption({
     animation: false,
@@ -210,7 +211,7 @@ async function loadSnapshotTrend() {
     const startAt = new Date(endAt.getTime() - days * 24 * 60 * 60 * 1000)
     const response = await axios.get('/api/v1/analytics/snapshots', { params: {
       account_id: analyticsAccountFilter.value ?? undefined,
-      plan_id: snapshotPlanFilter.value,
+      ad_plan_id: snapshotPlanFilter.value,
       start_at: startAt.toISOString(),
       end_at: endAt.toISOString(),
       limit: 2000,
@@ -500,7 +501,7 @@ onBeforeUnmount(() => {
             <div class="analytics-subheading snapshot-heading"><h3>历史趋势</h3><span>每 30 分钟采集一次 · 仅展示原始观测值</span></div>
             <div class="snapshot-toolbar">
               <el-select v-model="snapshotPlanFilter" placeholder="选择广告计划" class="filter-select">
-                <el-option v-for="plan in analyticsData.plans" :key="plan.id" :label="plan.plan_name + '（' + plan.plan_id + '）'" :value="plan.plan_id" />
+                <el-option v-for="plan in analyticsData.plans" :key="plan.id" :label="plan.plan_name + '（' + plan.plan_id + '）'" :value="plan.id" />
               </el-select>
               <el-segmented v-model="snapshotRange" :options="[{label:'近 24 小时',value:'24h'},{label:'近 7 天',value:'7d'},{label:'近 30 天',value:'30d'}]" />
               <el-button type="primary" :loading="snapshotLoading" @click="loadSnapshotTrend">查询趋势</el-button>
