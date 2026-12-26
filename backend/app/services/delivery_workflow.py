@@ -265,6 +265,8 @@ def update_allocations(db: Session, task_id: int, values: dict):
         if amount < 0:
             raise WorkflowInvalid("商品预算不能为负数")
         total += amount
+    if seen != set(current):
+        raise WorkflowInvalid("请提交全部商品的预算分配，不能遗漏商品")
     if total > plan.total_budget:
         raise WorkflowInvalid("商品预算分配总额不能超过任务总预算")
     for item in updates:
