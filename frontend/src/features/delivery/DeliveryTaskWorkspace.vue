@@ -7,7 +7,7 @@ import { getErrorMessage } from '../../utils/errors'
 
 type Task = { id: number; task_no: string; strategy_id: number; decision_mode: string; status: string; created_at: string }
 type Decision = { id: number; decision_type: string; decision_source: string; status: string; reasoning?: string; recommendation: Record<string, unknown> }
-type Allocation = { id: number; task_product_id: number; allocated_budget: string; spent_amount: string }
+type Allocation = { id: number; task_product_id: number; allocated_budget: number; spent_amount: number }
 type Execution = { id: number; execution_no: string; status: string; result_snapshot: Record<string, unknown>; created_at: string }
 
 const props = defineProps<{ strategies: DeliveryStrategy[] }>()
