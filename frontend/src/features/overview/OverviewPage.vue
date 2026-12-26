@@ -60,4 +60,5 @@ async function runMonitor() {
       </div>
     </div>
   </section>
+  <footer v-if="props.active" class="footer"><span>千川 AutoPilot</span><span>安全优先 · 当前仅使用本地 Mock 数据</span></footer>
 </template>
