@@ -128,11 +128,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section v-if="active" id="analytics" class="content-section analytics-section">
+  <section v-if="props.active" id="analytics" class="content-section analytics-section">
     <div class="section-heading"><div><div class="eyebrow">BUSINESS PERFORMANCE</div><h2>计划经营分析</h2><p>按当前统计窗口汇总账户与计划表现，并查看历史指标快照趋势；仅分析，不修改投放数据。</p></div><el-button :loading="analyticsLoading" @click="loadAnalytics">刷新分析</el-button></div>
     <div class="filter-bar">
       <el-select v-model="analyticsAccountFilter" clearable placeholder="全部账户" class="filter-select">
-        <el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" />
+        <el-option v-for="account in props.accounts" :key="account.id" :label="account.account_name" :value="account.id" />
       </el-select>
       <el-segmented v-model="analyticsStatusFilter" :options="[{label:'全部状态',value:'ALL'},{label:'投放中',value:'RUNNING'},{label:'已暂停',value:'PAUSED'}]" />
       <el-button type="primary" @click="loadAnalytics">应用筛选</el-button>
