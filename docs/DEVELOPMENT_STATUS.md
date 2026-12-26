@@ -257,5 +257,5 @@
 - 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
 - 操作日志、经营分析、异常告警、监控规则、广告计划和总览页面抽离的 CI 已通过。
 - Schemas、SQLAlchemy Models 和 Services 拆分及兼容导入测试均已通过对应 CI；本轮最新 CI 待完成。
-- 前端 API 类型与错误处理规范化及代码风格文档已提交，最新 CI 待完成。
+- 前端 API 类型与错误处理规范化及代码风格文档已提交；GitHub Actions run `51917871874` 后端测试与前端 TypeScript 检查/Vite 构建均通过。
 - CI 及用户本地 Docker 验收全部完成前不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
