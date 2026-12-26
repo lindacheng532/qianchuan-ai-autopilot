@@ -61,8 +61,8 @@ async function runAlertDiagnosis() {
   diagnosisResult.value = null
   try {
     diagnosisResult.value = await getAlertDiagnosis(selectedAlert.value.id)
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '生成异常诊断失败')
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '生成异常诊断失败'))
   } finally {
     diagnosisLoading.value = false
   }
@@ -96,8 +96,8 @@ async function batchUpdateAlerts(action: 'acknowledge' | 'resolve') {
     alertTableRef.value?.clearSelection()
     ElMessage.success(`批量处理完成：更新 ${result.updated} 条，未变化 ${result.unchanged} 条`)
     emit('refresh')
-  } catch (error: any) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error(error?.response?.data?.detail || '批量处理失败')
+  } catch (error: unknown) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '批量处理失败'))
   } finally {
     batchLoading.value = false
   }
@@ -114,8 +114,8 @@ async function updateAlert(alert: Alert, action: 'acknowledge' | 'resolve') {
     if (selectedAlert.value?.id === alert.id) selectedAlert.value = updatedAlert
     ElMessage.success(action === 'acknowledge' ? '已确认，告警仍保留在记录中' : '告警已关闭')
     emit('refresh')
-  } catch (error: any) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error(error?.response?.data?.detail || '更新告警状态失败')
+  } catch (error: unknown) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '更新告警状态失败'))
   }
 }
 </script>
