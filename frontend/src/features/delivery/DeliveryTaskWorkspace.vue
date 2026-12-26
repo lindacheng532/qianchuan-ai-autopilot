@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../../services/http'
 import type { DeliveryStrategy } from '../../types/delivery'
@@ -193,6 +193,8 @@ watch(selectedAccountId, accountId => {
   if (accountId) loadAccountConfig(accountId)
   else accountConfig.value = null
 }, { immediate: true })
+
+onMounted(() => { loadTasks() })
 
 watch(() => props.strategies, rows => {
   if (!strategyId.value) strategyId.value = rows.find(item => item.status === 'ACTIVE')?.id ?? null
