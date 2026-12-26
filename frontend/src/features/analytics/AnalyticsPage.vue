@@ -42,8 +42,8 @@ async function loadAnalytics() {
       snapshotPlanFilter.value = availablePlans[0]?.id ?? null
     }
     await loadSnapshotTrend()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '读取经营分析失败')
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '读取经营分析失败'))
   } finally {
     analyticsLoading.value = false
   }
@@ -61,8 +61,8 @@ function renderSnapshotChart() {
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'cross' },
-      formatter: (params) => {
-        const rows = Array.isArray(params) ? params : [params]
+      formatter: (params: unknown) => {
+        const rows = (Array.isArray(params) ? params : [params]) as SnapshotTooltipParam[]
         const timestamp = Number(rows[0]?.axisValue)
         const matched = items.find(item => utcTimestamp(item.captured_at) === timestamp)
         const heading = new Date(timestamp).toLocaleString('zh-CN', { hour12: false })
@@ -107,8 +107,8 @@ async function loadSnapshotTrend() {
     })
     await nextTick()
     renderSnapshotChart()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '读取历史趋势失败')
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '读取历史趋势失败'))
   } finally {
     snapshotLoading.value = false
   }
