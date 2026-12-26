@@ -27,8 +27,6 @@ const activeSection = ref('overview')
 const runningPlans = computed(() => plans.value.filter(p => p.status === 'RUNNING').length)
 const openAlerts = computed(() => alerts.value.filter(a => a.status === 'OPEN').length)
 
-const accountName = (accountId: number) =>
-  accounts.value.find(account => account.id === accountId)?.account_name || '未知账户'
 async function loadDashboard(silent = false) {
   if (!silent) loading.value = true
   try {
