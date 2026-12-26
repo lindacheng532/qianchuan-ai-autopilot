@@ -32,8 +32,8 @@ export function useOperationLogs() {
       })
       operationLogs.value = response.items
       operationLogsTotal.value = response.total
-    } catch (error: any) {
-      ElMessage.error(error?.response?.data?.detail || '读取操作日志失败')
+    } catch (error: unknown) {
+      ElMessage.error(getErrorMessage(error, '读取操作日志失败'))
     } finally {
       operationLogsLoading.value = false
     }
