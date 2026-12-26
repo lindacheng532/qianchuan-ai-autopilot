@@ -47,3 +47,10 @@ export async function getDeliveryProducts(accountId: number) {
 export async function getProductAccountLinks(productId: number) {
   return (await http.get<AccountProduct[]>(`/api/v1/products/products/${productId}/accounts`)).data
 }
+
+
+export async function getDeliveryAccountConfig(accountId: number) {
+  return (await http.get<{ default_decision_mode: 'AI_AUTO' | 'AI_ASSISTED' | 'MANUAL' }>(
+    `/api/v1/delivery/accounts/${accountId}/config`,
+  )).data
+}
