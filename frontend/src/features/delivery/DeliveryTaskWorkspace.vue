@@ -9,6 +9,7 @@ type Task = { id: number; task_no: string; strategy_id: number; decision_mode: s
 type Decision = { id: number; decision_type: string; decision_source: string; status: string; reasoning?: string; recommendation: Record<string, unknown> }
 type Allocation = { id: number; task_product_id: number; allocated_budget: number; spent_amount: number }
 type BudgetPlan = { id: number; total_budget: number; daily_budget: number; allocation_mode: string; status: string }
+type BudgetAdjustment = { id: number; adjustment_scope: string; previous_amount: number; new_amount: number; reason: string; created_at: string }
 type Execution = { id: number; execution_no: string; status: string; result_snapshot: Record<string, unknown>; created_at: string }
 
 const props = defineProps<{ strategies: DeliveryStrategy[] }>()
@@ -18,6 +19,7 @@ const selectedTaskId = ref<number | null>(null)
 const decisions = ref<Decision[]>([])
 const allocations = ref<Allocation[]>([])
 const budgetPlan = ref<BudgetPlan | null>(null)
+const budgetAdjustments = ref<BudgetAdjustment[]>([])
 const budgetPlanTotal = ref(0)
 const budgetPlanDaily = ref(0)
 const executions = ref<Execution[]>([])
@@ -43,11 +45,12 @@ async function loadTasks() {
 }
 
 async function loadTaskDetails(id: number) {
-  const [decisionResult, allocationResult, executionResult, budgetResult] = await Promise.all([
+  const [decisionResult, allocationResult, executionResult, budgetResult, adjustmentResult] = await Promise.all([
     http.get<Decision[]>(`/api/v1/delivery/tasks/${id}/decisions`),
     http.get<Allocation[]>(`/api/v1/delivery/tasks/${id}/budget/allocations`),
     http.get<Execution[]>(`/api/v1/delivery/tasks/${id}/executions`),
     http.get<BudgetPlan>(`/api/v1/delivery/tasks/${id}/budget`),
+    http.get<BudgetAdjustment[]>(`/api/v1/delivery/tasks/${id}/budget/adjustments`),
   ])
   decisions.value = decisionResult.data
   allocations.value = allocationResult.data
@@ -55,6 +58,7 @@ async function loadTaskDetails(id: number) {
   budgetPlan.value = budgetResult.data
   budgetPlanTotal.value = Number(budgetResult.data.total_budget)
   budgetPlanDaily.value = Number(budgetResult.data.daily_budget)
+  budgetAdjustments.value = adjustmentResult.data
 }
 
 async function createTask() {
@@ -200,6 +204,13 @@ watch(() => props.strategies, rows => {
             <span>任务商品 #{{ row.task_product_id }}</span><el-input-number v-model="row.allocated_budget" :min="0" :precision="2" size="small" controls-position="right" />
           </div>
           <div v-if="allocations.length" class="allocation-save"><el-input v-model="allocationReason" size="small" placeholder="调整原因" /><el-button size="small" type="primary" :loading="saving" @click="saveAllocations">保存预算</el-button></div>
+          <div class="task-subtitle">预算调整历史</div>
+          <div v-for="item in budgetAdjustments" :key="item.id" class="execution-row">
+            <strong>{{ item.adjustment_scope === 'PLAN' ? '计划预算' : '商品预算' }}</strong>
+            <span>¥{{ item.previous_amount }} → ¥{{ item.new_amount }}</span>
+            <span>{{ item.reason }}</span>
+          </div>
+          <el-empty v-if="!budgetAdjustments.length" description="暂无预算调整记录" :image-size="45" />
           <div class="task-subtitle">模拟执行记录</div>
           <div v-for="execution in executions" :key="execution.id" class="execution-row"><strong>{{ execution.execution_no }}</strong><el-tag size="small" type="success">{{ execution.status }}</el-tag><span>{{ execution.result_snapshot.message || '模拟执行记录' }}</span></div>
           <el-empty v-if="!executions.length" description="暂无执行记录" :image-size="50" />
