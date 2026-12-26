@@ -104,8 +104,8 @@ async function saveRule() {
     }
     dialogVisible.value = false
     emit('refresh')
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '保存规则失败')
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '保存规则失败'))
   } finally {
     savingRule.value = false
   }
