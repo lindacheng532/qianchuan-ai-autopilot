@@ -8,6 +8,7 @@ import { getErrorMessage } from '../../utils/errors'
 type Task = { id: number; task_no: string; strategy_id: number; decision_mode: string; status: string; created_at: string }
 type Decision = { id: number; decision_type: string; decision_source: string; status: string; reasoning?: string; recommendation: Record<string, unknown> }
 type Allocation = { id: number; task_product_id: number; allocated_budget: number; spent_amount: number }
+type TaskProduct = { id: number; product_name_snapshot: string; priority: number; cost_snapshot: Record<string, string> }
 type BudgetPlan = { id: number; total_budget: number; daily_budget: number; allocation_mode: string; status: string }
 type BudgetAdjustment = { id: number; adjustment_scope: string; previous_amount: number; new_amount: number; reason: string; created_at: string }
 type Execution = { id: number; execution_no: string; status: string; result_snapshot: Record<string, unknown>; created_at: string }
@@ -18,6 +19,7 @@ const tasks = ref<Task[]>([])
 const selectedTaskId = ref<number | null>(null)
 const decisions = ref<Decision[]>([])
 const allocations = ref<Allocation[]>([])
+const taskProducts = ref<TaskProduct[]>([])
 const budgetPlan = ref<BudgetPlan | null>(null)
 const budgetAdjustments = ref<BudgetAdjustment[]>([])
 const budgetPlanTotal = ref(0)
@@ -45,12 +47,13 @@ async function loadTasks() {
 }
 
 async function loadTaskDetails(id: number) {
-  const [decisionResult, allocationResult, executionResult, budgetResult, adjustmentResult] = await Promise.all([
+  const [decisionResult, allocationResult, executionResult, budgetResult, adjustmentResult, taskProductResult] = await Promise.all([
     http.get<Decision[]>(`/api/v1/delivery/tasks/${id}/decisions`),
     http.get<Allocation[]>(`/api/v1/delivery/tasks/${id}/budget/allocations`),
     http.get<Execution[]>(`/api/v1/delivery/tasks/${id}/executions`),
     http.get<BudgetPlan>(`/api/v1/delivery/tasks/${id}/budget`),
     http.get<BudgetAdjustment[]>(`/api/v1/delivery/tasks/${id}/budget/adjustments`),
+    http.get<TaskProduct[]>(`/api/v1/delivery/tasks/${id}/products`),
   ])
   decisions.value = decisionResult.data
   allocations.value = allocationResult.data
@@ -59,6 +62,18 @@ async function loadTaskDetails(id: number) {
   budgetPlanTotal.value = Number(budgetResult.data.total_budget)
   budgetPlanDaily.value = Number(budgetResult.data.daily_budget)
   budgetAdjustments.value = adjustmentResult.data
+  taskProducts.value = taskProductResult.data
+}
+
+function taskProductName(taskProductId: number) {
+  return taskProducts.value.find(item => item.id === taskProductId)?.product_name_snapshot || `任务商品 #${taskProductId}`
+}
+
+function taskProductCost(taskProductId: number) {
+  const product = taskProducts.value.find(item => item.id === taskProductId)
+  if (!product || !Object.keys(product.cost_snapshot || {}).length) return '暂无成本快照'
+  const cost = product.cost_snapshot
+  return `成本 v${cost.version || '—'} · 采购 ¥${cost.purchase_cost || 0} · 包装 ¥${cost.packaging_cost || 0} · 运费 ¥${cost.shipping_cost || 0}`
 }
 
 async function createTask() {
@@ -201,7 +216,7 @@ watch(() => props.strategies, rows => {
           <el-empty v-if="!decisions.length" description="该模式尚无决策记录" :image-size="55" />
           <div class="task-subtitle">商品预算分配</div>
           <div v-for="row in allocations" :key="row.id" class="allocation-row">
-            <span>任务商品 #{{ row.task_product_id }}</span><el-input-number v-model="row.allocated_budget" :min="0" :precision="2" size="small" controls-position="right" />
+            <span>{{ taskProductName(row.task_product_id) }}<small class="allocation-cost">{{ taskProductCost(row.task_product_id) }}</small></span><el-input-number v-model="row.allocated_budget" :min="0" :precision="2" size="small" controls-position="right" />
           </div>
           <div v-if="allocations.length" class="allocation-save"><el-input v-model="allocationReason" size="small" placeholder="调整原因" /><el-button size="small" type="primary" :loading="saving" @click="saveAllocations">保存预算</el-button></div>
           <div class="task-subtitle">预算调整历史</div>
@@ -238,7 +253,7 @@ watch(() => props.strategies, rows => {
 .decision-card{padding:12px;margin-bottom:8px;border:1px solid #edf0f4;border-radius:10px}
 .decision-card>div:first-child{display:flex;justify-content:space-between;gap:8px}.decision-card strong{font-size:11px;color:#344054}.decision-card p{font-size:10px;line-height:1.5;color:#7c8797}
 .decision-actions{display:flex;gap:7px}
-.allocation-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f1f4;font-size:10px;color:#657084}
+.allocation-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f1f4;font-size:10px;color:#657084}.allocation-cost{display:block;margin-top:3px;color:#98a1af;font-size:9px}
 .allocation-save{display:flex;gap:8px;margin-top:10px}
 .execution-row{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:8px 0;border-bottom:1px solid #f0f1f4;font-size:10px;color:#657084}.execution-row strong{color:#344054}
 @media(max-width:760px){.task-content-grid{grid-template-columns:1fr}.task-workspace{padding:14px}.task-heading{flex-direction:column}.task-create-row>*{max-width:100%}}
