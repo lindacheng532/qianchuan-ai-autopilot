@@ -54,8 +54,8 @@ async function saveMockData() {
     ElMessage.success('Mock 数据已更新')
     mockDialogVisible.value = false
     emit('refresh')
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '更新 Mock 数据失败')
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '更新 Mock 数据失败'))
   } finally {
     savingMock.value = false
   }
