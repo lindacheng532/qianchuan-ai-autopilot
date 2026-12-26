@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class DeliveryTaskCreate(BaseModel):
@@ -11,6 +11,18 @@ class DeliveryTaskCreate(BaseModel):
     total_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
     daily_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
     allocation_mode: Literal["MANUAL", "PRIORITY", "AI_OPTIMIZED"] = "PRIORITY"
+
+
+class BudgetPlanUpdate(BaseModel):
+    total_budget: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    daily_budget: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    reason: str = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def require_budget_change(self):
+        if self.total_budget is None and self.daily_budget is None:
+            raise ValueError("至少提供总预算或每日预算")
+        return self
 
 
 class BudgetAllocationUpdate(BaseModel):
