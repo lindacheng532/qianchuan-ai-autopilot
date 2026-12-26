@@ -15,6 +15,7 @@ class DeliveryAccountConfig(Base):
         CheckConstraint("default_decision_mode IN ('AI_AUTO', 'AI_ASSISTED', 'MANUAL')", name="ck_delivery_account_config_mode"),
         CheckConstraint("daily_budget_limit > 0 AND total_budget_limit > 0 AND product_budget_limit > 0", name="ck_delivery_account_config_budget_positive"),
         CheckConstraint("min_roi >= 0 AND max_active_products > 0", name="ck_delivery_account_config_risk_positive"),
+        CheckConstraint("daily_budget_limit <= total_budget_limit AND product_budget_limit <= total_budget_limit", name="ck_delivery_account_config_budget_hierarchy"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
