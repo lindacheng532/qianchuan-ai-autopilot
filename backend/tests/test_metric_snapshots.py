@@ -7,7 +7,7 @@ from app.services.metric_snapshots import collect_metric_snapshots
 
 
 def test_snapshot_collection_is_idempotent_per_30_minute_bucket(db_session, plan):
-    captured_at = datetime(2026, 12, 26, 10, 7, 0)
+    captured_at = datetime.utcnow().replace(second=0, microsecond=0)
     first = collect_metric_snapshots(db_session, captured_at=captured_at)
     second = collect_metric_snapshots(db_session, captured_at=captured_at + timedelta(minutes=12))
 
