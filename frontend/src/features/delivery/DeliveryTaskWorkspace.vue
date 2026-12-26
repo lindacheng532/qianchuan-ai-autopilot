@@ -8,6 +8,7 @@ import { getErrorMessage } from '../../utils/errors'
 type Task = { id: number; task_no: string; strategy_id: number; decision_mode: string; status: string; created_at: string }
 type Decision = { id: number; decision_type: string; decision_source: string; status: string; reasoning?: string; recommendation: Record<string, unknown> }
 type Allocation = { id: number; task_product_id: number; allocated_budget: number; spent_amount: number }
+type BudgetPlan = { id: number; total_budget: number; daily_budget: number; allocation_mode: string; status: string }
 type Execution = { id: number; execution_no: string; status: string; result_snapshot: Record<string, unknown>; created_at: string }
 
 const props = defineProps<{ strategies: DeliveryStrategy[] }>()
@@ -16,6 +17,9 @@ const tasks = ref<Task[]>([])
 const selectedTaskId = ref<number | null>(null)
 const decisions = ref<Decision[]>([])
 const allocations = ref<Allocation[]>([])
+const budgetPlan = ref<BudgetPlan | null>(null)
+const budgetPlanTotal = ref(0)
+const budgetPlanDaily = ref(0)
 const executions = ref<Execution[]>([])
 const loading = ref(false)
 const saving = ref(false)
@@ -39,14 +43,18 @@ async function loadTasks() {
 }
 
 async function loadTaskDetails(id: number) {
-  const [decisionResult, allocationResult, executionResult] = await Promise.all([
+  const [decisionResult, allocationResult, executionResult, budgetResult] = await Promise.all([
     http.get<Decision[]>(`/api/v1/delivery/tasks/${id}/decisions`),
     http.get<Allocation[]>(`/api/v1/delivery/tasks/${id}/budget/allocations`),
     http.get<Execution[]>(`/api/v1/delivery/tasks/${id}/executions`),
+    http.get<BudgetPlan>(`/api/v1/delivery/tasks/${id}/budget`),
   ])
   decisions.value = decisionResult.data
   allocations.value = allocationResult.data
   executions.value = executionResult.data
+  budgetPlan.value = budgetResult.data
+  budgetPlanTotal.value = Number(budgetResult.data.total_budget)
+  budgetPlanDaily.value = Number(budgetResult.data.daily_budget)
 }
 
 async function createTask() {
@@ -88,6 +96,20 @@ async function reviewDecision(row: Decision, approved: boolean) {
   } catch (error: unknown) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '审核失败'))
   }
+}
+
+async function saveBudgetPlan() {
+  if (!selectedTaskId.value) return
+  saving.value = true
+  try {
+    await http.patch(`/api/v1/delivery/tasks/${selectedTaskId.value}/budget`, {
+      total_budget: budgetPlanTotal.value, daily_budget: budgetPlanDaily.value,
+      reason: allocationReason.value || '人工调整预算计划',
+    })
+    ElMessage.success('任务预算计划已调整')
+    await loadTaskDetails(selectedTaskId.value)
+  } catch (error: unknown) { ElMessage.error(getErrorMessage(error, '调整预算计划失败')) }
+  finally { saving.value = false }
 }
 
 async function saveAllocations() {
@@ -154,6 +176,12 @@ watch(() => props.strategies, rows => {
       <div class="task-detail-panel" v-loading="loading">
         <template v-if="selectedTask">
           <div class="task-panel-title">任务详情 <span>{{ selectedTask.task_no }}</span></div>
+          <div class="task-subtitle">任务预算计划</div>
+          <div v-if="budgetPlan" class="budget-plan-row">
+            <label>总预算 <el-input-number v-model="budgetPlanTotal" :min="1" :precision="2" size="small" :disabled="selectedTask.status !== 'PENDING'" /></label>
+            <label>每日预算 <el-input-number v-model="budgetPlanDaily" :min="1" :precision="2" size="small" :disabled="selectedTask.status !== 'PENDING'" /></label>
+            <el-button size="small" type="primary" :loading="saving" :disabled="selectedTask.status !== 'PENDING'" @click="saveBudgetPlan">调整预算计划</el-button>
+          </div>
           <div class="task-subtitle">决策记录</div>
           <div v-for="decision in decisions" :key="decision.id" class="decision-card">
             <div><strong>{{ decision.decision_source === 'AI' ? 'AI 建议' : '人工决策' }} · {{ decision.decision_type }}</strong><el-tag size="small" :type="decision.status === 'APPROVED' || decision.status === 'EXECUTED' ? 'success' : decision.status === 'REJECTED' || decision.status === 'FAILED' ? 'danger' : 'warning'">{{ decision.status }}</el-tag></div>
@@ -195,6 +223,7 @@ watch(() => props.strategies, rows => {
 .task-list-item{display:block;width:100%;padding:11px;margin-bottom:7px;border:1px solid transparent;border-radius:9px;background:#f8f9fb;text-align:left;cursor:pointer}
 .task-list-item.selected{border-color:#cfe2fb;background:#f1f7ff}.task-list-item strong,.task-list-item span{display:block;overflow-wrap:anywhere}.task-list-item strong{font-size:11px;color:#344054}.task-list-item span{margin-top:5px;font-size:10px;color:#8b94a3}
 .task-subtitle{margin:16px 0 9px;color:#465267;font-size:11px;font-weight:700}
+.budget-plan-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px;border:1px solid #edf0f4;border-radius:9px}.budget-plan-row label{display:flex;align-items:center;gap:7px;color:#657084;font-size:10px}
 .decision-card{padding:12px;margin-bottom:8px;border:1px solid #edf0f4;border-radius:10px}
 .decision-card>div:first-child{display:flex;justify-content:space-between;gap:8px}.decision-card strong{font-size:11px;color:#344054}.decision-card p{font-size:10px;line-height:1.5;color:#7c8797}
 .decision-actions{display:flex;gap:7px}
