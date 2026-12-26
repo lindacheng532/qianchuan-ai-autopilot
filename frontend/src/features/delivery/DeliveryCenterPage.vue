@@ -15,6 +15,7 @@ import { getErrorMessage } from '../../utils/errors'
 
 const props = defineProps<{ accounts: Account[]; active: boolean }>()
 const strategies = ref<DeliveryStrategy[]>([])
+const productNames = ref<Record<number, string>>({})
 const selectedStrategyId = ref<number | null>(null)
 const strategyProducts = ref<DeliveryStrategyProduct[]>([])
 const loading = ref(false)
@@ -52,7 +53,7 @@ const modeLabel = (mode: string) => ({
 const statusLabel = (status: string) => ({
   DRAFT: '草稿', ACTIVE: '运行中', PAUSED: '已暂停', ARCHIVED: '已归档',
 }[status] || status)
-const statusType = (status: string) => ({
+const statusType = (status: string): 'success' | 'warning' | 'info' => ({
   DRAFT: 'info', ACTIVE: 'success', PAUSED: 'warning', ARCHIVED: 'info',
 }[status] || 'info')
 
@@ -80,6 +81,11 @@ async function loadStrategyProducts(id: number) {
   detailLoading.value = true
   try {
     strategyProducts.value = await getStrategyProducts(id)
+    const strategy = strategies.value.find(item => item.id === id)
+    if (strategy) {
+      const products = await getDeliveryProducts(strategy.account_id)
+      productNames.value = Object.fromEntries(products.map(item => [item.id, item.product_name]))
+    }
   } catch (error: unknown) {
     ElMessage.error(getErrorMessage(error, '读取策略商品失败'))
   } finally {
@@ -320,7 +326,7 @@ onMounted(() => {
           <div class="delivery-detail-heading">
             <div><div class="delivery-detail-kicker">STRATEGY DETAILS · #{{ selectedStrategy.id }}</div><h3>{{ selectedStrategy.name }}</h3><p>{{ selectedStrategy.description || '暂无策略描述' }}</p></div>
             <el-dropdown trigger="click">
-              <el-button>策略操作 <el-icon class="el-icon--right"><arrow-down /></el-icon></el-button>
+              <el-button>策略操作 </el-button>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item :disabled="selectedStrategy.status === 'ACTIVE' || selectedStrategy.status === 'ARCHIVED'" @click="openEditDialog(selectedStrategy)">编辑策略</el-dropdown-item>
@@ -344,7 +350,7 @@ onMounted(() => {
           </div>
           <el-table :data="strategyProducts" class="data-table delivery-products-table" stripe empty-text="该策略还没有关联商品">
             <el-table-column label="商品" min-width="210">
-              <template #default="scope"><div class="delivery-product-cell"><strong>商品 #{{ scope.row.product_id }}</strong><span>账户商品关联 ID：{{ scope.row.account_product_id }}</span></div></template>
+              <template #default="scope"><div class="delivery-product-cell"><strong>{{ productNames[scope.row.product_id] || `商品 #${scope.row.product_id}` }}</strong><span>账户商品关联 ID：{{ scope.row.account_product_id }}</span></div></template>
             </el-table-column>
             <el-table-column label="优先级" width="145">
               <template #default="scope"><el-input-number :model-value="scope.row.priority" :min="1" :max="10000" size="small" controls-position="right" :disabled="selectedStrategy.status === 'ACTIVE' || selectedStrategy.status === 'ARCHIVED'" @change="(value: number | undefined) => value && saveProductPriority(scope.row, value)" /></template>
