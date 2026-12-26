@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createRule, updateRule } from '../../services/api/rules'
-import { money, operatorText, planScopeText, roiText } from '../../utils/formatters'\nimport { getErrorMessage } from '../../utils/errors'
+import { money, operatorText, planScopeText, roiText } from '../../utils/formatters'
+import { getErrorMessage } from '../../utils/errors'
 import type { Account, Plan, Rule, RulePayload } from '../../types/domain'
 
 const props = defineProps<{
