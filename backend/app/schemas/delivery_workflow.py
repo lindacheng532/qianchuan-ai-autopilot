@@ -6,6 +6,30 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+class DeliveryAccountConfigUpdate(BaseModel):
+    default_decision_mode: Literal["AI_AUTO", "AI_ASSISTED", "MANUAL"] | None = None
+    daily_budget_limit: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    total_budget_limit: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    product_budget_limit: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    min_roi: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=4)
+    max_active_products: int | None = Field(default=None, ge=1, le=10000)
+    risk_config: dict | None = None
+
+
+class DeliveryAccountConfigOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    account_id: int
+    default_decision_mode: str
+    daily_budget_limit: Decimal
+    total_budget_limit: Decimal
+    product_budget_limit: Decimal
+    min_roi: Decimal
+    max_active_products: int
+    risk_config: dict
+    is_mock: bool
+
+
 class DeliveryTaskCreate(BaseModel):
     strategy_id: int = Field(gt=0)
     total_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
