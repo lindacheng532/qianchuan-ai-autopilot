@@ -185,7 +185,7 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
         row = service.update_product(
             db,
             product_id,
-            payload.model_dump(exclude_unset=True, exclude_none=True),
+            payload.model_dump(exclude_unset=True),
         )
         _commit(db)
         db.refresh(row)

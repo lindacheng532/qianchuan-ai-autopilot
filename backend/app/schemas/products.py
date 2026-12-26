@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
@@ -35,7 +35,17 @@ class StoreUpdate(BaseModel):
     @field_validator("store_name")
     @classmethod
     def strip_store_name(cls, value):
-        return value.strip() if value is not None else value
+        value = value.strip() if value is not None else value
+        if value == "":
+            raise ValueError("店铺名称不能为空")
+        return value
+
+    @model_validator(mode="after")
+    def validate_update_fields(self):
+        for name in self.model_fields_set:
+            if getattr(self, name) is None:
+                raise ValueError(f"{name} 不能为 null")
+        return self
 
 
 class StoreOut(BaseModel):
@@ -91,6 +101,14 @@ class ProductUpdate(BaseModel):
     @classmethod
     def strip_text(cls, value):
         return value.strip() or None if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def validate_update_fields(self):
+        if "product_name" in self.model_fields_set and not self.product_name:
+            raise ValueError("商品名称不能为空")
+        if "status" in self.model_fields_set and self.status is None:
+            raise ValueError("status 不能为 null")
+        return self
 
 
 class ProductOut(BaseModel):
@@ -168,8 +186,15 @@ class ProductCostCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_effective_range(self):
-        if self.effective_to is not None and self.effective_to <= self.effective_from:
-            raise ValueError("effective_to 必须晚于 effective_from")
+        if self.effective_to is not None:
+            start = self.effective_from
+            end = self.effective_to
+            if start.tzinfo is not None:
+                start = start.astimezone(timezone.utc).replace(tzinfo=None)
+            if end.tzinfo is not None:
+                end = end.astimezone(timezone.utc).replace(tzinfo=None)
+            if end <= start:
+                raise ValueError("effective_to 必须晚于 effective_from")
         return self
 
 
