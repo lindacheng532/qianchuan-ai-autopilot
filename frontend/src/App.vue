@@ -393,7 +393,7 @@ onMounted(() => loadDashboard())
             </div>
             <div class="analytics-subheading"><h3>计划明细</h3><span>{{ analyticsData.plans.length }} 条</span></div>
             <div class="table-card">
-              <el-table class="data-table" :fit="false" height="520" :data="analyticsData.plans" stripe empty-text="暂无计划数据">
+              <el-table class="data-table" :fit="true" height="520" :data="analyticsData.plans" stripe empty-text="暂无计划数据">
                 <el-table-column label="计划" min-width="210"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
                 <el-table-column prop="account_name" label="账户" min-width="125" />
                 <el-table-column label="状态" width="95"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
@@ -416,7 +416,7 @@ onMounted(() => loadDashboard())
           <el-segmented v-model="planStatusFilter" :options="[{label:'全部',value:'ALL'},{label:'投放中',value:'RUNNING'},{label:'已暂停',value:'PAUSED'}]" />
         </div>
         <div class="table-card">
-          <el-table class="data-table" :fit="false" height="520" :data="filteredPlans" stripe empty-text="没有符合条件的广告计划">
+          <el-table class="data-table" :fit="true" height="520" :data="filteredPlans" stripe empty-text="没有符合条件的广告计划">
             <el-table-column label="计划" min-width="230"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
             <el-table-column label="账户" min-width="130"><template #default="scope">{{ accountName(scope.row.account_id) }}</template></el-table-column>
             <el-table-column label="状态" width="105"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
@@ -462,7 +462,7 @@ onMounted(() => loadDashboard())
           </div>
         </div>
         <div class="table-card">
-          <el-table class="data-table" :fit="false" height="520" ref="alertTableRef" :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
+          <el-table class="data-table" :fit="true" height="520" ref="alertTableRef" :data="pagedAlerts" stripe empty-text="当前筛选下没有告警" @selection-change="onAlertSelectionChange">
             <el-table-column type="selection" width="46" :selectable="isAlertSelectable" />
             <el-table-column label="告警内容" min-width="240"><template #default="scope"><div class="alert-cell"><el-button class="alert-title-button" link type="primary" @click="openAlertDetail(scope.row)">{{ scope.row.title }}</el-button><span>{{ scope.row.message }}</span></div></template></el-table-column>
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
@@ -507,7 +507,7 @@ onMounted(() => loadDashboard())
           <el-button @click="logAccountFilter = null; logPlanFilter = ''; logOperationFilter = 'ALL'; logResultFilter = 'ALL'; applyLogFilters()">重置</el-button>
         </div>
         <div v-loading="operationLogsLoading" class="table-card">
-          <el-table class="data-table" :fit="false" height="520" :data="operationLogs" stripe empty-text="暂无操作记录">
+          <el-table class="data-table" :fit="true" height="520" :data="operationLogs" stripe empty-text="暂无操作记录">
             <el-table-column prop="created_at" label="发生时间" min-width="170"><template #default="scope">{{ formatTime(scope.row.created_at) }}</template></el-table-column>
             <el-table-column prop="account_name" label="账户" min-width="145" />
             <el-table-column prop="plan_id" label="计划 ID" min-width="125" />
