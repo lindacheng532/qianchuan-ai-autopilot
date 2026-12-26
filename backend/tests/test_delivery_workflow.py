@@ -1,8 +1,9 @@
 from decimal import Decimal
+from datetime import datetime
 
 import pytest
 
-from app.models import AccountProduct, Product
+from app.models import AccountProduct, Product, ProductCost
 from app.models.delivery import DeliveryDecision, DeliveryStrategy
 from app.services import delivery_strategy
 from app.services import delivery_workflow as workflow
@@ -17,6 +18,13 @@ def _active_strategy(db_session, account, mode="AI_ASSISTED"):
     db_session.flush()
     link = AccountProduct(account_id=account.id, product_id=product.id, status="ACTIVE")
     db_session.add(link)
+    db_session.flush()
+    db_session.add(ProductCost(
+        product_id=product.id, version=1, purchase_cost=Decimal("20.00"),
+        packaging_cost=Decimal("2.00"), shipping_cost=Decimal("3.00"),
+        platform_commission_rate=Decimal("0.05"), other_cost=Decimal("1.00"),
+        effective_from=datetime.utcnow(), effective_to=None,
+    ))
     db_session.flush()
     strategy = delivery_strategy.create_strategy(db_session, {
         "name": f"{mode} 策略", "account_id": account.id,
@@ -45,6 +53,9 @@ def test_create_task_snapshots_strategy_and_cost_and_generates_assisted_decision
     assert task.strategy_version == strategy.version
     assert task.strategy_snapshot["name"] == strategy.name
     assert task.strategy_snapshot["products"][0]["product_name"] == product.product_name
+    assert task.strategy_snapshot["products"][0]["cost_snapshot"]["version"] == 1
+    task_product = workflow.list_task_products(db_session, task.id)[0]
+    assert task_product.cost_snapshot["purchase_cost"] == "20.00"
     decisions = workflow.list_decisions(db_session, task.id)
     assert len(decisions) == 1
     assert decisions[0].decision_source == "AI"
@@ -110,4 +121,27 @@ def test_manual_allocations_cannot_exceed_total_budget(db_session, account):
     with pytest.raises(workflow.WorkflowInvalid, match="不能超过任务总预算"):
         workflow.update_allocations(db_session, task.id, {
             "reason": "测试超额", "allocations": [{"allocation_id": allocation.id, "allocated_budget": 1200}],
+        })
+
+
+
+def test_budget_plan_adjustment_records_audit_and_respects_strategy_limit(db_session, account):
+    strategy, _ = _active_strategy(db_session, account, "AI_ASSISTED")
+    task = _create_task(db_session, strategy)
+    plan = workflow.update_budget_plan(db_session, task.id, {
+        "total_budget": Decimal("1200.00"),
+        "daily_budget": Decimal("450.00"),
+        "reason": "根据预算计划调整",
+    })
+    assert plan.total_budget == Decimal("1200.00")
+    assert plan.daily_budget == Decimal("450.00")
+    from app.models.delivery import DeliveryBudgetAdjustment
+    adjustments = db_session.query(DeliveryBudgetAdjustment).filter_by(
+        budget_plan_id=plan.id, adjustment_scope="PLAN"
+    ).all()
+    assert len(adjustments) == 2
+
+    with pytest.raises(workflow.WorkflowInvalid, match="策略预算上限"):
+        workflow.update_budget_plan(db_session, task.id, {
+            "daily_budget": Decimal("600.00"), "reason": "超出策略上限",
         })
