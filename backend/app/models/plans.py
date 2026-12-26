@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -9,13 +9,14 @@ from app.db.base import Base
 
 class AdPlan(Base):
     __tablename__ = "ad_plan"
-    __table_args__ = (UniqueConstraint("account_id", "plan_id", name="uq_account_plan"),)
+    __table_args__ = (UniqueConstraint("account_id", "plan_id", name="uq_account_plan"), Index("ix_ad_plan_product_id", "product_id"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("advertiser_account.id"), index=True)
     plan_id: Mapped[str] = mapped_column(String(64), index=True)
     plan_name: Mapped[str] = mapped_column(String(200))
     product_name: Mapped[str] = mapped_column(String(200), default="")
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("product.id"), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="RUNNING")
     spend: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
     revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
