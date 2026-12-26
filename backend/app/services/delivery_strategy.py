@@ -2,11 +2,13 @@
 
 All operations are mock-only in this phase. No external Qianchuan API is called.
 """
+from decimal import Decimal, InvalidOperation
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import AccountProduct, AdvertiserAccount, Product
-from app.models.delivery import DeliveryStrategy, DeliveryStrategyProduct
+from app.models.delivery import DeliveryAccountConfig, DeliveryStrategy, DeliveryStrategyProduct
 
 
 class DeliveryStrategyError(Exception):
@@ -97,6 +99,36 @@ def change_strategy_status(
         account = db.get(AdvertiserAccount, row.account_id)
         if account is None or account.status != "ACTIVE":
             raise StrategyInvalidState("广告账户已停用，不能启用策略")
+        account_config = db.scalar(
+            select(DeliveryAccountConfig).where(DeliveryAccountConfig.account_id == row.account_id)
+        )
+        if account_config is not None:
+            try:
+                configured_daily = Decimal(str(row.rule_config.get("daily_budget", 0)))
+                strategy_roi_value = row.rule_config.get("target_roi")
+                strategy_roi = Decimal(str(strategy_roi_value)) if strategy_roi_value is not None else None
+            except (InvalidOperation, TypeError, ValueError) as exc:
+                raise StrategyInvalidState("策略预算或目标 ROI 配置格式无效") from exc
+            if configured_daily > account_config.daily_budget_limit:
+                raise StrategyInvalidState(
+                    f"策略每日预算超过账户上限 ¥{account_config.daily_budget_limit}"
+                )
+            if strategy_roi is not None and strategy_roi < account_config.min_roi:
+                raise StrategyInvalidState(
+                    f"策略目标 ROI 不能低于账户风险底线 {account_config.min_roi}"
+                )
+            product_roi = db.scalar(
+                select(DeliveryStrategyProduct.target_roi)
+                .where(
+                    DeliveryStrategyProduct.strategy_id == row.id,
+                    DeliveryStrategyProduct.status == "ACTIVE",
+                    DeliveryStrategyProduct.target_roi.is_not(None),
+                    DeliveryStrategyProduct.target_roi < account_config.min_roi,
+                )
+                .limit(1)
+            )
+            if product_roi is not None:
+                raise StrategyInvalidState("商品目标 ROI 不能低于账户风险底线")
         # SessionLocal disables autoflush; persist pending account/product state changes
         # before validating the strategy's effective product associations.
         db.flush()

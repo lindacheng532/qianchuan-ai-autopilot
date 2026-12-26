@@ -12,7 +12,7 @@ from app.models.plans import AdPlan
 from app.models.products import AccountProduct, Product, ProductCost, ProductMetricSnapshot, Store, StoreProduct
 from app.models.rules import MonitorRule
 from app.models.delivery import (
-    DeliveryBudgetAdjustment, DeliveryBudgetAllocation, DeliveryBudgetPlan,
+    DeliveryAccountConfig, DeliveryBudgetAdjustment, DeliveryBudgetAllocation, DeliveryBudgetPlan,
     DeliveryDecision, DeliveryExecutionRecord, DeliveryStrategy,
     DeliveryStrategyProduct, DeliveryTask, DeliveryTaskProduct,
 )
@@ -30,6 +30,7 @@ __all__ = [
     "AccountProduct",
     "ProductCost",
     "ProductMetricSnapshot",
+    "DeliveryAccountConfig",
     "DeliveryStrategy",
     "DeliveryStrategyProduct",
     "DeliveryTask",
