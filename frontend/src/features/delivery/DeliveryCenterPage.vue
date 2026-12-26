@@ -12,6 +12,7 @@ import {
   updateStrategyProduct,
 } from '../../services/api/delivery'
 import { getErrorMessage } from '../../utils/errors'
+import DeliveryTaskWorkspace from './DeliveryTaskWorkspace.vue'
 
 const props = defineProps<{ accounts: Account[]; active: boolean }>()
 const strategies = ref<DeliveryStrategy[]>([])
@@ -366,6 +367,8 @@ onMounted(() => {
         <el-empty v-else description="选择一条策略查看详情，或创建新的投放策略" />
       </div>
     </div>
+
+    <DeliveryTaskWorkspace :strategies="strategies" />
   </section>
 
   <el-dialog v-model="dialogVisible" :title="editingId ? '编辑投放策略' : '新建投放策略'" width="650px" destroy-on-close>
