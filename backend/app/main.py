@@ -8,6 +8,7 @@ from app.api.analytics import router as analytics_router
 from app.api.alerts import router as alerts_router
 from app.api.health import router as health_router
 from app.api.diagnostics import router as diagnostics_router
+from app.api.delivery import router as delivery_router
 from app.api.monitor import router as monitor_router
 from app.api.operation_logs import router as operation_logs_router
 from app.api.plans import router as plans_router
@@ -45,7 +46,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for router in (health_router, accounts_router, plans_router, products_router, rules_router, alerts_router, monitor_router, operation_logs_router, diagnostics_router, analytics_router):
+for router in (health_router, accounts_router, plans_router, products_router, rules_router, alerts_router, monitor_router, operation_logs_router, diagnostics_router, analytics_router, delivery_router):
     app.include_router(router, prefix=settings.api_prefix)
 
 

@@ -1,0 +1,120 @@
+from app.models import AccountProduct, AdvertiserAccount, Product
+from app.models.delivery import DeliveryStrategy, DeliveryStrategyProduct
+from app.services import delivery_strategy as service
+
+
+def _product_link(db_session, account, external_id="product-001"):
+    product = Product(
+        platform="QIANCHUAN",
+        external_product_id=external_id,
+        product_name="测试商品",
+        status="ACTIVE",
+        is_mock=True,
+    )
+    db_session.add(product)
+    db_session.flush()
+    link = AccountProduct(
+        account_id=account.id,
+        product_id=product.id,
+        status="ACTIVE",
+    )
+    db_session.add(link)
+    db_session.flush()
+    return product, link
+
+
+def _strategy(db_session, account):
+    return service.create_strategy(
+        db_session,
+        {
+            "name": "测试投放策略",
+            "account_id": account.id,
+            "decision_mode": "AI_ASSISTED",
+            "objective": "ROI",
+            "description": None,
+            "rule_config": {},
+        },
+    )
+
+
+def test_create_and_update_strategy_versions(db_session, account):
+    strategy = _strategy(db_session, account)
+    assert strategy.status == "DRAFT"
+    assert strategy.version == 1
+    service.update_strategy(db_session, strategy.id, {"name": "更新后的策略"})
+    assert strategy.name == "更新后的策略"
+    assert strategy.version == 2
+
+
+def test_strategy_requires_active_product_before_activation(db_session, account):
+    strategy = _strategy(db_session, account)
+    try:
+        service.change_strategy_status(db_session, strategy.id, "ACTIVE")
+        assert False, "策略没有商品时不应允许启用"
+    except service.StrategyInvalidState as exc:
+        assert "至少需要一个有效商品" in str(exc)
+
+
+def test_add_product_and_activate_strategy(db_session, account):
+    product, link = _product_link(db_session, account)
+    strategy = _strategy(db_session, account)
+    row = service.add_strategy_product(
+        db_session,
+        strategy.id,
+        {"account_product_id": link.id, "priority": 10, "target_roi": None},
+    )
+    assert row.product_id == product.id
+    assert strategy.version == 2
+    service.change_strategy_status(db_session, strategy.id, "ACTIVE")
+    assert strategy.status == "ACTIVE"
+
+
+def test_reject_product_link_from_another_account(db_session, account):
+    other = AdvertiserAccount(
+        account_id="mock-account-002",
+        account_name="另一个账户",
+        platform="QIANCHUAN",
+        status="ACTIVE",
+        is_mock=True,
+    )
+    db_session.add(other)
+    db_session.flush()
+    _, link = _product_link(db_session, other)
+    strategy = _strategy(db_session, account)
+
+    try:
+        service.add_strategy_product(
+            db_session,
+            strategy.id,
+            {"account_product_id": link.id, "priority": 100, "target_roi": None},
+        )
+        assert False, "不应允许跨账户关联商品"
+    except service.StrategyInvalidState as exc:
+        assert "账户与策略所属账户不一致" in str(exc)
+
+
+def test_cannot_activate_strategy_when_underlying_product_link_was_disabled(db_session, account):
+    _, link = _product_link(db_session, account)
+    strategy = _strategy(db_session, account)
+    service.add_strategy_product(
+        db_session,
+        strategy.id,
+        {"account_product_id": link.id, "priority": 100, "target_roi": None},
+    )
+    link.status = "INACTIVE"
+
+    try:
+        service.change_strategy_status(db_session, strategy.id, "ACTIVE")
+        assert False, "商品账户关联停用后不应允许启用策略"
+    except service.StrategyInvalidState as exc:
+        assert "至少需要一个有效商品" in str(exc)
+
+
+def test_archived_strategy_is_terminal(db_session, account):
+    strategy = _strategy(db_session, account)
+    service.change_strategy_status(db_session, strategy.id, "ARCHIVED")
+    try:
+        service.change_strategy_status(db_session, strategy.id, "ACTIVE")
+        assert False, "归档策略不允许重新启用"
+    except service.StrategyInvalidState as exc:
+        assert "不允许" in str(exc)
