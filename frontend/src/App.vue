@@ -13,6 +13,8 @@ import { getPlanAnalytics, getMetricSnapshots } from './services/api/analytics'
 import { getOperationLogs } from './services/api/operationLogs'
 import { runMonitoringOnce } from './services/api/monitoring'
 import { getAlertDiagnosis } from './services/api/diagnostics'
+import { navigationItems } from './app/navigation'
+import { money, roiText, operatorText, planScopeText, alertStatusLabel, operationLabel, logDetailText, formatTime, utcTimestamp } from './utils/formatters'
 const apiStatus = ref('检测中')
 const loading = ref(false)
 const monitorLoading = ref(false)
@@ -86,34 +88,6 @@ const pagedAlerts = computed(() => {
 const availableRulePlans = computed(() => plans.value.filter(p =>
   ruleForm.value.account_ids.length === 0 || ruleForm.value.account_ids.includes(p.account_id)
 ))
-const money = (value: string | number) => Number(value || 0).toFixed(2)
-const roiText = (value: string | number) => Number(value || 0).toFixed(2)
-const operatorLabels: Record<string, string> = { LT: '<', LTE: '≤', GT: '>', GTE: '≥' }
-const operatorText = (value: string) => operatorLabels[value] || value
-const accountName = (id: number) => accounts.value.find(a => a.id === id)?.account_name || `账户 #${id}`
-const planScopeText = (rule: Rule) => rule.ad_plan_ids?.length
-  ? `指定 ${rule.ad_plan_ids.length} 个计划`
-  : rule.account_ids?.length ? `指定 ${rule.account_ids.length} 个账户` : '全部账户 / 计划'
-const alertStatusLabel = (status: string) => status === 'OPEN' ? '待处理' : status === 'ACKNOWLEDGED' ? '已确认' : status === 'RESOLVED' ? '已关闭' : status
-const operationLabel = (operation: string) => operation === 'ACKNOWLEDGE_ALERT' ? '确认告警' : operation === 'RESOLVE_ALERT' ? '关闭告警' : operation
-const logDetailText = (detail: Record<string, unknown>) => {
-  const title = typeof detail.title === 'string' ? detail.title : ''
-  const from = typeof detail.from_status === 'string' ? detail.from_status : ''
-  const to = typeof detail.to_status === 'string' ? detail.to_status : ''
-  if (title && from && to) return `${title} · ${alertStatusLabel(from)} → ${alertStatusLabel(to)}`
-  return JSON.stringify(detail || {})
-}
-const formatTime = (value: string) => {
-  if (!value) return '—'
-  // MySQL DATETIME is stored as UTC without a timezone suffix; parse it as UTC,
-  // then let the browser display it in the user's local timezone.
-  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)
-    ? value
-    : value.replace(' ', 'T') + 'Z'
-  const date = new Date(normalized)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
-}
-
 async function loadDashboard(silent = false) {
   if (!silent) loading.value = true
   try {
@@ -148,11 +122,6 @@ async function loadAnalytics() {
   } finally {
     analyticsLoading.value = false
   }
-}
-
-function utcTimestamp(value: string) {
-  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : value.replace(' ', 'T') + 'Z'
-  return new Date(normalized).getTime()
 }
 
 function renderSnapshotChart() {
@@ -428,7 +397,7 @@ onBeforeUnmount(() => {
       <div class="topbar-inner">
         <a class="brand" href="#" @click.prevent="goTo('overview')"><span class="brand-mark">Q</span><span>千川 AutoPilot</span></a>
         <nav class="main-nav">
-          <button v-for="item in [{id:'overview',label:'总览'},{id:'analytics',label:'经营分析'},{id:'plans',label:'广告计划'},{id:'rules',label:'监控规则'},{id:'alerts',label:'异常告警'},{id:'logs',label:'操作日志'}]" :key="item.id" :class="{active:activeSection===item.id}" @click="goTo(item.id)">{{ item.label }}</button>
+          <button v-for="item in navigationItems" :key="item.id" :class="{active:activeSection===item.id}" @click="goTo(item.id)">{{ item.label }}</button>
         </nav>
         <div class="top-actions"><span class="system-state"><i></i>{{ apiStatus }}</span><el-button class="refresh-button" text :loading="loading" @click="loadDashboard()">刷新</el-button></div>
       </div>
