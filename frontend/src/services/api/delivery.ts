@@ -41,11 +41,11 @@ export async function removeStrategyProduct(strategyId: number, productId: numbe
 }
 
 export async function getDeliveryProducts(accountId: number) {
-  return (await http.get<DeliveryProduct[]>('/api/v1/products/products', { params: { account_id: accountId, status: 'ACTIVE', limit: 200 } })).data
+  return (await http.get<DeliveryProduct[]>('/api/v1/products', { params: { account_id: accountId, status: 'ACTIVE', limit: 200 } })).data
 }
 
 export async function getProductAccountLinks(productId: number) {
-  return (await http.get<AccountProduct[]>(`/api/v1/products/products/${productId}/accounts`)).data
+  return (await http.get<AccountProduct[]>(`/api/v1/products/${productId}/accounts`)).data
 }
 
 
