@@ -244,8 +244,11 @@
 - 已将监控规则列表与规则编辑弹窗迁移至 `features/rules/RulesPage.vue`，将规则表单、账户/计划范围联动、创建和更新逻辑收敛到该功能模块；保存后通过 `refresh` 事件通知应用壳重新加载规则。
 - 已将广告计划列表、账户/状态筛选和 Mock 测试数据弹窗迁移至 `features/plans/PlansPage.vue`；Mock 数据修改仍先校验账户为 Mock 账户，保存后通过 `refresh` 事件通知应用壳重新加载数据。
 - 已将总览 KPI、立即检查操作和总览页页脚迁移至 `features/overview/OverviewPage.vue`；立即检查仍只调用现有监控 API，完成后通过 `refresh` 事件刷新应用数据。
-- 上述页面抽离后，`App.vue` 从最初约 76 KB 缩减至约 5.2 KB，主要保留应用壳、导航、总览及跨模块数据加载编排。
+- 已将 `schemas.py` 拆分为 `schemas/accounts.py`、`plans.py`、`rules.py`、`alerts.py`，并保留 `schemas/__init__.py` 对旧公共类名的 re-export；API 路由已改为从领域 schema 模块显式导入。
+- 已将 `models/entities.py` 拆分为账户、计划、指标快照、规则、告警和操作日志六个领域模型模块；`models/__init__.py` 统一注册全部模型，`models/entities.py` 保留兼容 re-export，确保 Alembic 可继续加载完整 metadata。
+- 新增 `test_domain_module_exports.py`，验证领域模型表注册、旧模型导入路径和旧 Schema 公共导入路径。
+- 上述页面抽离后，`App.vue` 从最初约 76 KB 缩减至约 3.3 KB，主要保留应用壳、导航、总览及跨模块数据加载编排。
 - 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
-- 操作日志、经营分析及异常告警页面抽离后的 CI 已通过。
-- 监控规则、广告计划与总览页面抽离已提交；最新 CI 待完成。前端页面层的首轮拆分基本完成，下一步梳理后端 schemas 和模型边界。
+- 操作日志、经营分析、异常告警、监控规则、广告计划和总览页面抽离的 CI 已通过。
+- Schemas 拆分及兼容导入测试已通过 CI；SQLAlchemy 模型拆分和新增导入/metadata 测试已提交，最新 CI 待完成。
 - CI 及用户本地 Docker 验收全部完成前不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
