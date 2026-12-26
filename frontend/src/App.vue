@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import axios from 'axios'
 import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import type { Account, Plan, Alert, Rule, OperationLog, AnalyticsPlan, AnalyticsAccount, AnalyticsData, MetricSnapshot, MetricSnapshotData, Diagnosis } from './types/domain'
+import { getHealth } from './services/api/system'
+import { getAccounts } from './services/api/accounts'
+import { getPlans, updateMockPlanData } from './services/api/plans'
+import { getAlerts, transitionAlert, batchTransitionAlerts } from './services/api/alerts'
+import { getRules, createRule, updateRule } from './services/api/rules'
+import { getPlanAnalytics, getMetricSnapshots } from './services/api/analytics'
+import { getOperationLogs } from './services/api/operationLogs'
+import { runMonitoringOnce } from './services/api/monitoring'
+import { getAlertDiagnosis } from './services/api/diagnostics'
 const apiStatus = ref('检测中')
 const loading = ref(false)
 const monitorLoading = ref(false)
@@ -109,15 +117,14 @@ const formatTime = (value: string) => {
 async function loadDashboard(silent = false) {
   if (!silent) loading.value = true
   try {
-    const [health, accountRes, planRes, alertRes, ruleRes] = await Promise.all([
-      axios.get('/api/v1/health'), axios.get('/api/v1/accounts'), axios.get('/api/v1/plans'),
-      axios.get('/api/v1/alerts'), axios.get('/api/v1/rules'),
+    const [health, accountData, planData, alertData, ruleData] = await Promise.all([
+      getHealth(), getAccounts(), getPlans(), getAlerts(), getRules(),
     ])
-    apiStatus.value = health.data.status === 'ok' ? '系统运行正常' : '系统异常'
-    accounts.value = accountRes.data
-    plans.value = planRes.data
-    alerts.value = alertRes.data
-    rules.value = ruleRes.data
+    apiStatus.value = health.status === 'ok' ? '系统运行正常' : '系统异常'
+    accounts.value = accountData
+    plans.value = planData
+    alerts.value = alertData
+    rules.value = ruleData
   } catch {
     apiStatus.value = '连接异常'
     if (!silent) ElMessage.error('读取后台数据失败，请检查服务状态')
@@ -127,11 +134,10 @@ async function loadDashboard(silent = false) {
 async function loadAnalytics() {
   analyticsLoading.value = true
   try {
-    const response = await axios.get('/api/v1/analytics/plans', { params: {
+    analyticsData.value = await getPlanAnalytics({
       account_id: analyticsAccountFilter.value ?? undefined,
       status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value,
-    } })
-    analyticsData.value = response.data
+    })
     const availablePlans = analyticsData.value?.plans || []
     if (!availablePlans.some(plan => plan.id === snapshotPlanFilter.value)) {
       snapshotPlanFilter.value = availablePlans[0]?.id ?? null
@@ -198,14 +204,13 @@ async function loadSnapshotTrend() {
     const endAt = new Date()
     const days = snapshotRange.value === '24h' ? 1 : snapshotRange.value === '30d' ? 30 : 7
     const startAt = new Date(endAt.getTime() - days * 24 * 60 * 60 * 1000)
-    const response = await axios.get('/api/v1/analytics/snapshots', { params: {
+     snapshotData.value = await getMetricSnapshots({
       account_id: analyticsAccountFilter.value ?? undefined,
       ad_plan_id: snapshotPlanFilter.value,
       start_at: startAt.toISOString(),
       end_at: endAt.toISOString(),
       limit: 2000,
-    } })
-    snapshotData.value = response.data
+    })
     await nextTick()
     renderSnapshotChart()
   } catch (error: any) {
@@ -218,16 +223,16 @@ async function loadSnapshotTrend() {
 async function loadOperationLogs() {
   operationLogsLoading.value = true
   try {
-    const response = await axios.get('/api/v1/operation-logs', { params: {
+    const response = await getOperationLogs({
       account_id: logAccountFilter.value ?? undefined,
       plan_id: logPlanFilter.value.trim() || undefined,
       operation: logOperationFilter.value === 'ALL' ? undefined : logOperationFilter.value,
       result: logResultFilter.value === 'ALL' ? undefined : logResultFilter.value,
       page: logPage.value,
       page_size: logPageSize.value,
-    } })
-    operationLogs.value = response.data.items
-    operationLogsTotal.value = response.data.total
+    })
+    operationLogs.value = response.items
+    operationLogsTotal.value = response.total
   } catch (error: any) {
     ElMessage.error(error?.response?.data?.detail || '读取操作日志失败')
   } finally {
@@ -243,7 +248,7 @@ function applyLogFilters() {
 async function runMonitor() {
   monitorLoading.value = true
   try {
-    const result = await axios.post('/api/v1/monitor/run-once')
+    const result = await runMonitoringOnce()
     ElMessage.success(`本轮检查完成：检查 ${result.data.plans_checked} 项，新增 ${result.data.alerts_created} 条告警`)
     await loadDashboard(true)
   } catch { ElMessage.error('执行监控检查失败') }
@@ -261,8 +266,7 @@ async function runAlertDiagnosis() {
   diagnosisLoading.value = true
   diagnosisResult.value = null
   try {
-    const response = await axios.get(`/api/v1/diagnostics/alerts/${selectedAlert.value.id}`)
-    diagnosisResult.value = response.data
+    diagnosisResult.value = await getAlertDiagnosis(selectedAlert.value.id)
   } catch (error: any) {
     ElMessage.error(error?.response?.data?.detail || '生成异常诊断失败')
   } finally {
@@ -293,9 +297,7 @@ async function batchUpdateAlerts(action: 'acknowledge' | 'resolve') {
       })
     }
     batchLoading.value = true
-    const result = await axios.post('/api/v1/alerts/batch-transition', {
-      alert_ids: selectedAlertIds.value, action,
-    })
+    const result = await batchTransitionAlerts(selectedAlertIds.value, action)
     selectedAlertIds.value = []
     alertTableRef.value?.clearSelection()
     ElMessage.success(`批量处理完成：更新 ${result.data.updated} 条，未变化 ${result.data.unchanged} 条`)
@@ -314,8 +316,8 @@ async function updateAlert(alert: Alert, action: 'acknowledge' | 'resolve') {
         confirmButtonText: '确认关闭', cancelButtonText: '再想想', type: 'warning',
       })
     }
-    const response = await axios.post(`/api/v1/alerts/${alert.id}/${action}`)
-    if (selectedAlert.value?.id === alert.id) selectedAlert.value = response.data
+    const updatedAlert = await transitionAlert(alert.id, action)
+    if (selectedAlert.value?.id === alert.id) selectedAlert.value = updatedAlert
     ElMessage.success(action === 'acknowledge' ? '已确认，告警仍保留在记录中' : '告警已关闭')
     await loadDashboard(true)
   } catch (error: any) {
@@ -347,10 +349,10 @@ async function saveRule() {
   try {
     const payload = { ...ruleForm.value, auto_execute: false }
     if (editingRuleId.value) {
-      await axios.put(`/api/v1/rules/${editingRuleId.value}`, payload)
+      await updateRule(editingRuleId.value, payload)
       ElMessage.success('规则已更新')
     } else {
-      await axios.post('/api/v1/rules', payload)
+      await createRule(payload)
       ElMessage.success('规则已创建')
     }
     dialogVisible.value = false
@@ -378,7 +380,7 @@ async function saveMockData() {
   if (!selectedMockPlan.value) return
   savingMock.value = true
   try {
-    await axios.patch(`/api/v1/plans/${selectedMockPlan.value.plan_id}/mock-data`, mockForm.value)
+    await updateMockPlanData(selectedMockPlan.value.plan_id, mockForm.value)
     ElMessage.success('Mock 数据已更新')
     mockDialogVisible.value = false
     await loadDashboard(true)
