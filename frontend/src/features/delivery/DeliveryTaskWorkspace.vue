@@ -8,12 +8,16 @@ import { getErrorMessage } from '../../utils/errors'
 type Task = { id: number; task_no: string; strategy_id: number; decision_mode: string; status: string; created_at: string }
 type Decision = { id: number; decision_type: string; decision_source: string; status: string; reasoning?: string; recommendation: Record<string, unknown> }
 type Allocation = { id: number; task_product_id: number; allocated_budget: number; spent_amount: number }
-type TaskProduct = { id: number; product_name_snapshot: string; priority: number; cost_snapshot: Record<string, string> }
+type TaskProduct = { id: number; product_name_snapshot: string; priority: number; cost_snapshot: Record<string, string | number> }
+type AccountConfig = { id: number; account_id: number; default_decision_mode: string; daily_budget_limit: number; total_budget_limit: number; product_budget_limit: number; min_roi: number; max_active_products: number; risk_config: Record<string, unknown> }
 type BudgetPlan = { id: number; total_budget: number; daily_budget: number; allocation_mode: string; status: string }
 type BudgetAdjustment = { id: number; adjustment_scope: string; previous_amount: number; new_amount: number; reason: string; created_at: string }
 type Execution = { id: number; execution_no: string; status: string; result_snapshot: Record<string, unknown>; created_at: string }
 
 const props = defineProps<{ strategies: DeliveryStrategy[] }>()
+const accountConfig = ref<AccountConfig | null>(null)
+const accountConfigForm = ref({ default_decision_mode: 'AI_ASSISTED', daily_budget_limit: 5000, total_budget_limit: 50000, product_budget_limit: 2000, min_roi: 1, max_active_products: 100 })
+const accountConfigSaving = ref(false)
 const activeStrategies = computed(() => props.strategies.filter(item => item.status === 'ACTIVE'))
 const tasks = ref<Task[]>([])
 const selectedTaskId = ref<number | null>(null)
@@ -34,6 +38,33 @@ const allocationMode = ref<'MANUAL' | 'PRIORITY' | 'AI_OPTIMIZED'>('PRIORITY')
 const allocationReason = ref('人工预算分配调整')
 
 const selectedTask = computed(() => tasks.value.find(item => item.id === selectedTaskId.value) || null)
+const selectedAccountId = computed(() => props.strategies.find(item => item.id === strategyId.value)?.account_id ?? null)
+
+async function loadAccountConfig(accountId: number) {
+  try {
+    const { data } = await http.get<AccountConfig>(`/api/v1/delivery/accounts/${accountId}/config`)
+    accountConfig.value = data
+    accountConfigForm.value = {
+      default_decision_mode: data.default_decision_mode,
+      daily_budget_limit: Number(data.daily_budget_limit),
+      total_budget_limit: Number(data.total_budget_limit),
+      product_budget_limit: Number(data.product_budget_limit),
+      min_roi: Number(data.min_roi),
+      max_active_products: data.max_active_products,
+    }
+  } catch (error: unknown) { ElMessage.error(getErrorMessage(error, '读取账户投放风控配置失败')) }
+}
+
+async function saveAccountConfig() {
+  if (!selectedAccountId.value) return
+  accountConfigSaving.value = true
+  try {
+    const { data } = await http.put<AccountConfig>(`/api/v1/delivery/accounts/${selectedAccountId.value}/config`, accountConfigForm.value)
+    accountConfig.value = data
+    ElMessage.success('账户预算与风险边界已保存')
+  } catch (error: unknown) { ElMessage.error(getErrorMessage(error, '保存账户风控配置失败')) }
+  finally { accountConfigSaving.value = false }
+}
 
 async function loadTasks() {
   loading.value = true
@@ -158,6 +189,11 @@ async function executeDecision(row: Decision) {
   }
 }
 
+watch(selectedAccountId, accountId => {
+  if (accountId) loadAccountConfig(accountId)
+  else accountConfig.value = null
+}, { immediate: true })
+
 watch(() => props.strategies, rows => {
   if (!strategyId.value) strategyId.value = rows.find(item => item.status === 'ACTIVE')?.id ?? null
 }, { immediate: true })
@@ -183,6 +219,18 @@ watch(() => props.strategies, rows => {
       <el-button type="primary" :loading="saving" :disabled="!activeStrategies.length" @click="createTask">创建模拟任务</el-button>
     </div>
     <div class="task-create-hint">输入顺序：策略、任务总预算、每日预算、预算分配方式。每日预算不能超过策略中设置的上限。</div>
+    <div v-if="accountConfig" class="account-guardrails">
+      <div class="account-guardrails-heading"><strong>账户级预算与风控边界</strong><span>任务与商品预算不得突破此处限制</span></div>
+      <div class="account-guardrails-fields">
+        <label>默认决策模式<el-select v-model="accountConfigForm.default_decision_mode" size="small"><el-option label="AI 自动决策" value="AI_AUTO" /><el-option label="AI 辅助决策" value="AI_ASSISTED" /><el-option label="人工决策" value="MANUAL" /></el-select></label>
+        <label>每日预算上限<el-input-number v-model="accountConfigForm.daily_budget_limit" :min="1" :precision="2" size="small" /></label>
+        <label>总预算上限<el-input-number v-model="accountConfigForm.total_budget_limit" :min="1" :precision="2" size="small" /></label>
+        <label>单商品预算上限<el-input-number v-model="accountConfigForm.product_budget_limit" :min="1" :precision="2" size="small" /></label>
+        <label>最低 ROI<el-input-number v-model="accountConfigForm.min_roi" :min="0" :precision="2" size="small" /></label>
+        <label>最大投放商品数<el-input-number v-model="accountConfigForm.max_active_products" :min="1" :max="10000" size="small" /></label>
+        <el-button size="small" type="primary" :loading="accountConfigSaving" @click="saveAccountConfig">保存账户边界</el-button>
+      </div>
+    </div>
 
     <div class="task-content-grid">
       <div class="task-list-panel">
@@ -242,6 +290,7 @@ watch(() => props.strategies, rows => {
 .task-heading h3{margin:6px 0;color:#202938;font-size:18px}.task-heading p,.task-create-hint{margin:0;color:#858e9d;font-size:11px}
 .task-create-row{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:18px}
 .task-create-hint{margin-top:8px}
+.account-guardrails{margin-top:15px;padding:14px;border:1px solid #e8edf4;border-radius:11px;background:#f9fbfd}.account-guardrails-heading{display:flex;align-items:center;gap:10px;margin-bottom:12px}.account-guardrails-heading strong{font-size:11px;color:#344054}.account-guardrails-heading span{font-size:10px;color:#8b94a3}.account-guardrails-fields{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px}.account-guardrails-fields label{display:flex;flex-direction:column;gap:5px;color:#657084;font-size:10px}
 .task-content-grid{display:grid;grid-template-columns:minmax(210px,.7fr) minmax(0,2fr);gap:14px;margin-top:18px}
 .task-list-panel,.task-detail-panel{min-width:0;padding:14px;border:1px solid #edf0f4;border-radius:12px}
 .task-panel-title{display:flex;justify-content:space-between;gap:8px;margin-bottom:12px;color:#344054;font-size:12px;font-weight:700}
