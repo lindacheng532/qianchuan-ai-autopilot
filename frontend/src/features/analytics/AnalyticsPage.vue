@@ -4,7 +4,8 @@ import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
 import { getPlanAnalytics, getMetricSnapshots } from '../../services/api/analytics'
 import { formatTime, money, roiText, utcTimestamp } from '../../utils/formatters'
-import type { Account, AnalyticsData, MetricSnapshotData } from '../../types/domain'\nimport { getErrorMessage } from '../../utils/errors'
+import type { Account, AnalyticsData, MetricSnapshotData } from '../../types/domain'
+import { getErrorMessage } from '../../utils/errors'
 
 const props = defineProps<{
   accounts: Account[]
