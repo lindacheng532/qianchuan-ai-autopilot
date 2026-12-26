@@ -5,6 +5,7 @@ export interface NavigationItem {
 
 export const navigationItems: NavigationItem[] = [
   { id: 'overview', label: '总览' },
+  { id: 'products', label: '商品管理' },
   { id: 'analytics', label: '经营分析' },
   { id: 'plans', label: '广告计划' },
   { id: 'rules', label: '监控规则' },
