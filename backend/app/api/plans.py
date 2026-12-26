@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models import AdPlan
-from app.schemas import MockPlanUpdate, PlanOut
+from app.schemas.plans import MockPlanUpdate, PlanOut
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 
