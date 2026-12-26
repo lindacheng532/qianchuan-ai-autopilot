@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { updateMockPlanData } from '../../services/api/plans'
-import { formatTime, money, roiText } from '../../utils/formatters'
-import type { Account, Plan } from '../../types/domain'
+import { formatTime, money, roiText } from '../../utils/formatters'\nimport { getErrorMessage } from '../../utils/errors'
+import type { Account, MockPlanUpdate, Plan } from '../../types/domain'
 
 const props = defineProps<{
   accounts: Account[]
@@ -49,7 +49,7 @@ async function saveMockData() {
   if (!selectedMockPlan.value) return
   savingMock.value = true
   try {
-    await updateMockPlanData(selectedMockPlan.value.plan_id, mockForm.value)
+    await updateMockPlanData(selectedMockPlan.value.plan_id, mockForm.value as MockPlanUpdate)
     ElMessage.success('Mock 数据已更新')
     mockDialogVisible.value = false
     emit('refresh')
