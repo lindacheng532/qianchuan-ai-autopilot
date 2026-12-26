@@ -166,6 +166,7 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
             allocated_budget=amount, spent_amount=Decimal("0.00"),
         ))
 
+    decision = None
     if strategy.decision_mode in {"AI_AUTO", "AI_ASSISTED"}:
         status = "APPROVED" if strategy.decision_mode == "AI_AUTO" else "PENDING_REVIEW"
         decision = DeliveryDecision(
@@ -181,6 +182,8 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
         )
         db.add(decision)
     db.flush()
+    if strategy.decision_mode == "AI_AUTO" and decision is not None:
+        execute_decision(db, decision.id, f"auto-task-{task.id}")
     return task
 
 
