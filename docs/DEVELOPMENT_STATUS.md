@@ -248,9 +248,14 @@
 - 已将 `models/entities.py` 拆分为账户、计划、指标快照、规则、告警和操作日志六个领域模型模块；`models/__init__.py` 统一注册全部模型，`models/entities.py` 保留兼容 re-export，确保 Alembic 可继续加载完整 metadata。
 - 新增 `test_domain_module_exports.py`，验证领域模型表注册、旧模型导入路径和旧 Schema 公共导入路径。
 - 将后端 Services 按 monitoring、diagnostics、analytics、mock_data、bootstrap 领域拆分；Celery Tasks 和 API 路由改为显式调用领域服务模块，旧服务导入入口保留兼容导出。
+- 前端 API Service 已补充 `MockPlanUpdate`、`RulePayload` 等明确请求类型，移除计划/规则 API 的宽泛 `Record<string, unknown>` 入参。
+- 新增统一 `utils/errors.ts`，将页面和 Composable 中的 Axios 错误读取改为 `unknown` + 类型收窄；移除可避免的 `any` 注解，并为告警表格实例补充结构化类型。
+- 新增 `docs/CODE_STYLE.md`，明确前后端文件命名、模块职责、依赖方向、TypeScript 类型规则和测试命令；同步更新架构文档。
+- 前端仍使用现有 `vue-tsc --noEmit` + Vite production build 作为质量门禁；暂不盲目新增 ESLint/Ruff 依赖，避免在未审计存量代码前引入大范围格式噪音。
 - 新增 `test_domain_service_exports.py`，验证旧服务导入路径与新领域模块指向同一服务实现。
 - 上述页面抽离后，`App.vue` 从最初约 76 KB 缩减至约 3.3 KB，主要保留应用壳、导航、总览及跨模块数据加载编排。
 - 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
 - 操作日志、经营分析、异常告警、监控规则、广告计划和总览页面抽离的 CI 已通过。
 - Schemas、SQLAlchemy Models 和 Services 拆分及兼容导入测试均已通过对应 CI；本轮最新 CI 待完成。
+- 前端 API 类型与错误处理规范化及代码风格文档已提交，最新 CI 待完成。
 - CI 及用户本地 Docker 验收全部完成前不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
