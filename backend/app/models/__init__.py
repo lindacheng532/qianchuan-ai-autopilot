@@ -11,6 +11,11 @@ from app.models.operation_logs import OperationLog
 from app.models.plans import AdPlan
 from app.models.products import AccountProduct, Product, ProductCost, ProductMetricSnapshot, Store, StoreProduct
 from app.models.rules import MonitorRule
+from app.models.delivery import (
+    DeliveryBudgetAdjustment, DeliveryBudgetAllocation, DeliveryBudgetPlan,
+    DeliveryDecision, DeliveryExecutionRecord, DeliveryStrategy,
+    DeliveryStrategyProduct, DeliveryTask, DeliveryTaskProduct,
+)
 
 __all__ = [
     "AdvertiserAccount",
@@ -25,4 +30,13 @@ __all__ = [
     "AccountProduct",
     "ProductCost",
     "ProductMetricSnapshot",
+    "DeliveryStrategy",
+    "DeliveryStrategyProduct",
+    "DeliveryTask",
+    "DeliveryTaskProduct",
+    "DeliveryBudgetPlan",
+    "DeliveryBudgetAllocation",
+    "DeliveryBudgetAdjustment",
+    "DeliveryDecision",
+    "DeliveryExecutionRecord",
 ]
