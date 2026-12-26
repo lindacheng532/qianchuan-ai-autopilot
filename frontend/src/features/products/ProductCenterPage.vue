@@ -41,6 +41,11 @@ const storeListings = ref<StoreProduct[]>([])
 const selectedAccountId = ref<number | undefined>()
 const selectedProductId = ref<number | undefined>()
 
+function localDateTimeString() {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
+}
+
 const emptyProductForm = (): ProductForm => ({
   platform: 'QIANCHUAN', external_product_id: '', product_name: '',
   product_code: '', category: '', status: 'ACTIVE', cover_image_url: '', is_mock: true,
@@ -54,7 +59,7 @@ const storeForm = ref<StoreForm>(emptyStoreForm())
 const costForm = ref<ProductCostPayload>({
   purchase_cost: 0, packaging_cost: 0, shipping_cost: 0,
   platform_commission_rate: 0, other_cost: 0,
-  effective_from: new Date().toISOString().slice(0, 19),
+  effective_from: localDateTimeString(),
   change_reason: '',
 })
 
