@@ -249,7 +249,7 @@ async function runMonitor() {
   monitorLoading.value = true
   try {
     const result = await runMonitoringOnce()
-    ElMessage.success(`本轮检查完成：检查 ${result.data.plans_checked} 项，新增 ${result.data.alerts_created} 条告警`)
+    ElMessage.success(`本轮检查完成：检查 ${result.plans_checked} 项，新增 ${result.alerts_created} 条告警`)
     await loadDashboard(true)
   } catch { ElMessage.error('执行监控检查失败') }
   finally { monitorLoading.value = false }
@@ -300,7 +300,7 @@ async function batchUpdateAlerts(action: 'acknowledge' | 'resolve') {
     const result = await batchTransitionAlerts(selectedAlertIds.value, action)
     selectedAlertIds.value = []
     alertTableRef.value?.clearSelection()
-    ElMessage.success(`批量处理完成：更新 ${result.data.updated} 条，未变化 ${result.data.unchanged} 条`)
+    ElMessage.success(`批量处理完成：更新 ${result.updated} 条，未变化 ${result.unchanged} 条`)
     await loadDashboard(true)
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(error?.response?.data?.detail || '批量处理失败')
