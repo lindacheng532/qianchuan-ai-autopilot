@@ -156,8 +156,9 @@ Each feature gets its own page/components/composables and API module where appro
 
 ### Phase E — Quality gates and documentation
 
-- Add formatting/lint/type-check commands where compatible with the existing toolchain.
-- Document naming, module ownership, import direction, testing, and how to add a feature.
+- Keep the strict TypeScript check and production build as required frontend quality gates.
+- Document naming, module ownership, import direction, testing, and how to add a feature in `docs/CODE_STYLE.md`.
+- Do not add a formatter/linter dependency without first checking the existing codebase for compatibility and noise.
 - Require CI to pass before merging the refactor.
 
 ## 5. Non-negotiable compatibility constraints
