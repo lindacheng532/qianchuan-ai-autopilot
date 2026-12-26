@@ -65,6 +65,20 @@ async function createTask() {
   finally { saving.value = false }
 }
 
+async function createHumanDecision() {
+  if (!selectedTaskId.value) return
+  try {
+    await ElMessageBox.confirm('确认由人工制定并确认启动决策？', '人工决策', { type: 'warning' })
+    await http.post(`/api/v1/delivery/tasks/${selectedTaskId.value}/decisions/manual`, {
+      decision_type: 'START', recommendation: { action: 'START' }, reasoning: '操作人员手动确认启动。',
+    })
+    ElMessage.success('人工决策已创建')
+    await loadTaskDetails(selectedTaskId.value)
+  } catch (error: unknown) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '创建人工决策失败'))
+  }
+}
+
 async function reviewDecision(row: Decision, approved: boolean) {
   try {
     await ElMessageBox.confirm(approved ? '确认批准该 AI 投放建议？' : '确认拒绝该 AI 投放建议？', '决策审核', { type: 'warning' })
@@ -148,6 +162,9 @@ watch(() => props.strategies, rows => {
               <template v-if="decision.status === 'PENDING_REVIEW'"><el-button size="small" type="success" @click="reviewDecision(decision, true)">批准</el-button><el-button size="small" type="danger" plain @click="reviewDecision(decision, false)">拒绝</el-button></template>
               <el-button v-if="decision.status === 'APPROVED'" size="small" type="primary" @click="executeDecision(decision)">模拟执行</el-button>
             </div>
+          </div>
+          <div v-if="selectedTask.decision_mode === 'MANUAL' && !decisions.length" class="decision-actions">
+            <el-button size="small" type="primary" @click="createHumanDecision">人工确认启动</el-button>
           </div>
           <el-empty v-if="!decisions.length" description="该模式尚无决策记录" :image-size="55" />
           <div class="task-subtitle">商品预算分配</div>
