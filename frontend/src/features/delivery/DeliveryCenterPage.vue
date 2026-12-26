@@ -6,7 +6,7 @@ import type {
   DeliveryProduct, DeliveryStrategy, DeliveryStrategyProduct, StrategyCreatePayload,
 } from '../../types/delivery'
 import {
-  addStrategyProduct, changeDeliveryStrategyStatus, createDeliveryStrategy,
+  addStrategyProduct, changeDeliveryStrategyStatus, createDeliveryStrategy, getDeliveryAccountConfig,
   getDeliveryProducts, getDeliveryStrategies, getProductAccountLinks,
   getStrategyProducts, removeStrategyProduct, updateDeliveryStrategy,
   updateStrategyProduct,
@@ -99,12 +99,20 @@ function selectStrategy(row: DeliveryStrategy) {
   loadStrategyProducts(row.id)
 }
 
-function openCreateDialog() {
+async function openCreateDialog() {
   editingId.value = null
   form.value = {
     name: '', account_id: activeAccounts.value[0]?.id ?? null,
     decision_mode: 'AI_ASSISTED', objective: 'ROI', description: '',
     target_roi: 3, daily_budget: 500,
+  }
+  if (form.value.account_id) {
+    try {
+      const accountConfig = await getDeliveryAccountConfig(form.value.account_id)
+      form.value.decision_mode = accountConfig.default_decision_mode
+    } catch (error: unknown) {
+      ElMessage.error(getErrorMessage(error, '读取账户默认决策模式失败'))
+    }
   }
   dialogVisible.value = true
 }
