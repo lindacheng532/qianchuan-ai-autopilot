@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON,
-    Numeric, String, Text, UniqueConstraint,
+    Numeric, String, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
