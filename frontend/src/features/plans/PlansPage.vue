@@ -20,7 +20,7 @@ const planStatusFilter = ref('ALL')
 const mockDialogVisible = ref(false)
 const savingMock = ref(false)
 const selectedMockPlan = ref<Plan | null>(null)
-const mockForm = ref({ spend: 120, roi: 1.2, data_age_minutes: 0, status: 'RUNNING' })
+const mockForm = ref<MockPlanUpdate>({ spend: 120, roi: 1.2, data_age_minutes: 0, status: 'RUNNING' })
 
 const filteredPlans = computed(() => props.plans.filter(plan =>
   (planAccountFilter.value == null || plan.account_id === planAccountFilter.value) &&
@@ -49,7 +49,7 @@ async function saveMockData() {
   if (!selectedMockPlan.value) return
   savingMock.value = true
   try {
-    await updateMockPlanData(selectedMockPlan.value.plan_id, mockForm.value as MockPlanUpdate)
+    await updateMockPlanData(selectedMockPlan.value.plan_id, mockForm.value)
     ElMessage.success('Mock 数据已更新')
     mockDialogVisible.value = false
     emit('refresh')
