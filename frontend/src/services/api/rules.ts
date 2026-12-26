@@ -9,6 +9,6 @@ export async function createRule(payload: RulePayload): Promise<void> {
   await http.post('/api/v1/rules', payload)
 }
 
-export async function updateRule(ruleId: number, payload: Record<string, unknown>): Promise<void> {
+export async function updateRule(ruleId: number, payload: RulePayload): Promise<void> {
   await http.put(`/api/v1/rules/${ruleId}`, payload)
 }
