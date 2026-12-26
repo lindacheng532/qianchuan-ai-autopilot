@@ -1,0 +1,147 @@
+from fastapi.testclient import TestClient
+
+from app.core.config import settings
+from app.db.session import get_db
+from app.main import app
+
+
+def test_product_center_end_to_end_api_workflow(db_session, monkeypatch):
+    """Exercise the product-center HTTP routes against an isolated SQLite database."""
+
+    def override_get_db():
+        yield db_session
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, override_get_db)
+    client = TestClient(app)
+    base = settings.api_prefix
+
+    # Create and read a store through the public API.
+    response = client.post(
+        f"{base}/stores",
+        json={
+            "platform": "QIANCHUAN",
+            "external_store_id": "STORE-INTEGRATION-001",
+            "store_name": "商品中心集成测试店铺",
+            "is_mock": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+    store = response.json()
+    store_id = store["id"]
+
+    response = client.get(f"{base}/stores")
+    assert response.status_code == 200, response.text
+    assert any(row["id"] == store_id for row in response.json())
+
+    # Create and read a product through the public API.
+    response = client.post(
+        f"{base}/products",
+        json={
+            "platform": "QIANCHUAN",
+            "external_product_id": "PRODUCT-INTEGRATION-001",
+            "product_name": "商品中心集成测试商品",
+            "product_code": "INTEGRATION-001",
+            "category": "测试分类",
+            "is_mock": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+    product = response.json()
+    product_id = product["id"]
+
+    response = client.get(f"{base}/products")
+    assert response.status_code == 200, response.text
+    assert any(row["id"] == product_id for row in response.json())
+
+    # Link, reject duplicate linking, soft-unlink, and reactivate the same row.
+    link_url = f"{base}/stores/{store_id}/products/{product_id}"
+    response = client.post(link_url, json={})
+    assert response.status_code == 201, response.text
+    association = response.json()
+    association_id = association["id"]
+    assert association["listing_status"] == "ACTIVE"
+
+    response = client.post(link_url, json={})
+    assert response.status_code == 409, response.text
+
+    response = client.delete(link_url)
+    assert response.status_code == 200, response.text
+    assert response.json()["listing_status"] == "INACTIVE"
+    assert response.json()["unlisted_at"] is not None
+
+    response = client.post(link_url, json={})
+    assert response.status_code == 201, response.text
+    relisted = response.json()
+    assert relisted["id"] == association_id
+    assert relisted["listing_status"] == "ACTIVE"
+    assert relisted["unlisted_at"] is None
+
+    response = client.get(f"{base}/stores/{store_id}/products")
+    assert response.status_code == 200, response.text
+    assert len(response.json()) == 1
+    assert response.json()[0]["product"]["id"] == product_id
+
+    # Create two chronological cost versions and verify the previous period closes.
+    costs_url = f"{base}/products/{product_id}/costs"
+    response = client.post(
+        costs_url,
+        json={
+            "purchase_cost": "30.00",
+            "packaging_cost": "2.00",
+            "shipping_cost": "5.00",
+            "platform_commission_rate": "0.05000",
+            "other_cost": "1.00",
+            "effective_from": "2026-01-01T00:00:00",
+            "change_reason": "集成测试第一版成本",
+        },
+    )
+    assert response.status_code == 201, response.text
+    first_cost = response.json()
+    assert first_cost["version"] == 1
+
+    response = client.post(
+        costs_url,
+        json={
+            "purchase_cost": "32.00",
+            "packaging_cost": "2.00",
+            "shipping_cost": "5.00",
+            "platform_commission_rate": "0.05000",
+            "other_cost": "1.00",
+            "effective_from": "2026-06-01T00:00:00",
+            "change_reason": "集成测试第二版成本",
+        },
+    )
+    assert response.status_code == 201, response.text
+    second_cost = response.json()
+    assert second_cost["version"] == 2
+    assert second_cost["effective_to"] is None
+
+    response = client.get(costs_url)
+    assert response.status_code == 200, response.text
+    versions = response.json()
+    assert [row["version"] for row in versions] == [2, 1]
+    assert versions[1]["effective_to"] == "2026-06-01T00:00:00"
+
+    response = client.get(
+        costs_url,
+        params={"effective_at": "2026-03-01T00:00:00"},
+    )
+    assert response.status_code == 200, response.text
+    assert len(response.json()) == 1
+    assert response.json()[0]["version"] == 1
+
+    # An overlapping backdated period must fail without creating another version.
+    response = client.post(
+        costs_url,
+        json={
+            "purchase_cost": "31.00",
+            "effective_from": "2026-03-01T00:00:00",
+            "effective_to": "2026-05-01T00:00:00",
+            "change_reason": "集成测试重叠区间",
+        },
+    )
+    assert response.status_code == 409, response.text
+
+    response = client.get(costs_url)
+    assert response.status_code == 200, response.text
+    assert len(response.json()) == 2
