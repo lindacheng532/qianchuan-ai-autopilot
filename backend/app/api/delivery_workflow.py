@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.delivery_workflow import (
-    BudgetAllocationOut, BudgetAllocationUpdate, BudgetPlanOut,
+    BudgetAllocationOut, BudgetAllocationUpdate, BudgetPlanOut, BudgetPlanUpdate,
     DecisionOut, DecisionReview, DeliveryTaskCreate, DeliveryTaskOut,
     ExecutionOut, HumanDecisionCreate,
 )
@@ -71,6 +71,18 @@ def get_budget(task_id: int, db: Session = Depends(get_db)):
     try:
         return service.get_budget_plan(db, task_id)
     except service.DeliveryWorkflowError as exc:
+        _handle(exc)
+
+
+@router.patch("/tasks/{task_id}/budget", response_model=BudgetPlanOut)
+def update_budget(task_id: int, payload: BudgetPlanUpdate, db: Session = Depends(get_db)):
+    try:
+        row = service.update_budget_plan(db, task_id, payload.model_dump(exclude_none=True))
+        _commit(db)
+        db.refresh(row)
+        return row
+    except service.DeliveryWorkflowError as exc:
+        db.rollback()
         _handle(exc)
 
 
