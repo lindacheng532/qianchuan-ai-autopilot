@@ -2,16 +2,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import type { Account, Plan, Alert, Rule, Diagnosis } from './types/domain'
+import type { Account, Plan, Alert, Rule } from './types/domain'
 import { getHealth } from './services/api/system'
 import { getAccounts } from './services/api/accounts'
 import { getPlans, updateMockPlanData } from './services/api/plans'
-
 import { getRules, createRule, updateRule } from './services/api/rules'
 import { runMonitoringOnce } from './services/api/monitoring'
-
 import { navigationItems } from './app/navigation'
-import { money, roiText, operatorText, planScopeText } from './utils/formatters'
+import { money, roiText, operatorText, planScopeText, formatTime } from './utils/formatters'
 import OperationLogsPage from './features/operation-logs/OperationLogsPage.vue'
 import AnalyticsPage from './features/analytics/AnalyticsPage.vue'
 import AlertCenterPage from './features/alerts/AlertCenterPage.vue'
