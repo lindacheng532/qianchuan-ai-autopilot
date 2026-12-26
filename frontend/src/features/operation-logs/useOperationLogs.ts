@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getOperationLogs } from '../../services/api/operationLogs'
-import type { OperationLog } from '../../types/domain'\nimport { getErrorMessage } from '../../utils/errors'
+import type { OperationLog } from '../../types/domain'
+import { getErrorMessage } from '../../utils/errors'
 
 /**
  * Owns operation-log query state and pagination.
