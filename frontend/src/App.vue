@@ -15,6 +15,7 @@ import AlertCenterPage from './features/alerts/AlertCenterPage.vue'
 import RulesPage from './features/rules/RulesPage.vue'
 import PlansPage from './features/plans/PlansPage.vue'
 import OverviewPage from './features/overview/OverviewPage.vue'
+import DeliveryCenterPage from './features/delivery/DeliveryCenterPage.vue'
 const apiStatus = ref('检测中')
 const loading = ref(false)
 const accounts = ref<Account[]>([])
@@ -67,6 +68,8 @@ onMounted(() => {
       <AnalyticsPage :accounts="accounts" :active="activeSection === 'analytics'" />
 
       <PlansPage :accounts="accounts" :plans="plans" :active="activeSection === 'plans'" @refresh="loadDashboard(true)" />
+
+      <DeliveryCenterPage :accounts="accounts" :active="activeSection === 'delivery'" />
 
       <RulesPage :rules="rules" :accounts="accounts" :plans="plans" :active="activeSection === 'rules'" @refresh="loadDashboard(true)" />
 
