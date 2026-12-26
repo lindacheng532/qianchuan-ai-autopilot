@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import AdPlan, MetricSnapshot
@@ -92,7 +93,15 @@ def collect_metric_snapshots(
             quality_flags=flags,
             is_mock=plan.is_mock,
         )
-        db.add(snapshot)
+        try:
+            with db.begin_nested():
+                db.add(snapshot)
+                db.flush()
+        except IntegrityError:
+            # The unique plan/bucket constraint is the final guard against concurrent retries.
+            totals["duplicates_skipped"] += 1
+            continue
+
         totals["snapshots_created"] += 1
         if flags:
             totals["warnings"] += 1
