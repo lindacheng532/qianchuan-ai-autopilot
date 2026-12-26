@@ -238,6 +238,10 @@
 - 新增统一 Axios 客户端 `src/services/http.ts`，并按账户、计划、告警、规则、经营分析、操作日志、监控、诊断拆分 API service。
 - `App.vue` 的 API 调用已改为通过领域 API service 发起，接口路径和请求参数保持不变。
 - 将页面导航元数据迁移到 `src/app/navigation.ts`，将金额/ROI/状态/时间等纯格式化函数迁移到 `src/utils/formatters.ts`。
+- 已将操作日志页面迁移至 `features/operation-logs/OperationLogsPage.vue`，并将查询、筛选、分页和重置状态封装到 `useOperationLogs.ts`。
+- 已将经营分析与历史趋势页面迁移至 `features/analytics/AnalyticsPage.vue`，将 ECharts 初始化、销毁、窗口 resize、快照查询和分析筛选状态收敛到该功能模块。
+- 上述页面抽离后，`App.vue` 从约 45 KB 缩减至约 28 KB，保留应用壳、导航和其他页面编排。
 - 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
-- 下一步拆分页面组件与业务 composables，随后整理后端 schemas 和模型边界。
-- CI 及用户本地 Docker 验收尚未完成，不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
+- 操作日志页面抽离的 CI 已通过；经营分析页面抽离后的最新 CI 正在运行，尚未取得最终结果。
+- 下一步继续拆分告警/诊断、规则和广告计划页面，再整理后端 schemas 和模型边界。
+- CI 及用户本地 Docker 验收全部完成前不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
