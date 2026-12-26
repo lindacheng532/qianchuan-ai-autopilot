@@ -49,6 +49,19 @@ class BudgetAllocationOut(BaseModel):
     spent_amount: Decimal
 
 
+class BudgetAdjustmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    budget_plan_id: int
+    allocation_id: int | None
+    adjustment_scope: str
+    previous_amount: Decimal
+    new_amount: Decimal
+    reason: str
+    operator_type: str
+    created_at: datetime
+
+
 class DeliveryTaskOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
