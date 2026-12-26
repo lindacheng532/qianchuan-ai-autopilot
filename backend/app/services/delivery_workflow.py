@@ -6,9 +6,9 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AccountProduct, Product, ProductCost
+from app.models import AccountProduct, AdvertiserAccount, Product, ProductCost
 from app.models.delivery import (
-    DeliveryBudgetAdjustment, DeliveryBudgetAllocation, DeliveryBudgetPlan,
+    DeliveryAccountConfig, DeliveryBudgetAdjustment, DeliveryBudgetAllocation, DeliveryBudgetPlan,
     DeliveryDecision, DeliveryExecutionRecord, DeliveryStrategy,
     DeliveryStrategyProduct, DeliveryTask, DeliveryTaskProduct,
 )
@@ -28,6 +28,28 @@ class WorkflowConflict(DeliveryWorkflowError):
 
 class WorkflowInvalid(DeliveryWorkflowError):
     status_code = 422
+
+
+def get_account_config(db: Session, account_id: int, create: bool = True) -> DeliveryAccountConfig:
+    account = db.get(AdvertiserAccount, account_id)
+    if account is None:
+        raise WorkflowNotFound("广告账户不存在")
+    row = db.scalar(select(DeliveryAccountConfig).where(DeliveryAccountConfig.account_id == account_id))
+    if row is None and create:
+        row = DeliveryAccountConfig(account_id=account_id, risk_config={}, is_mock=True)
+        db.add(row)
+        db.flush()
+    if row is None:
+        raise WorkflowNotFound("广告账户投放配置不存在")
+    return row
+
+
+def update_account_config(db: Session, account_id: int, values: dict) -> DeliveryAccountConfig:
+    row = get_account_config(db, account_id)
+    for key, value in values.items():
+        setattr(row, key, value)
+    db.flush()
+    return row
 
 
 def _money(value) -> Decimal:
@@ -67,6 +89,11 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
 
     daily = _money(values["daily_budget"])
     total = _money(values["total_budget"])
+    account_config = get_account_config(db, strategy.account_id)
+    if daily > account_config.daily_budget_limit:
+        raise WorkflowInvalid(f"任务每日预算超过账户上限 ¥{account_config.daily_budget_limit}")
+    if total > account_config.total_budget_limit:
+        raise WorkflowInvalid(f"任务总预算超过账户上限 ¥{account_config.total_budget_limit}")
     configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
     if configured_daily <= 0:
         raise WorkflowInvalid("策略尚未配置有效的每日预算")
@@ -89,12 +116,25 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
     ).all()
     if not links:
         raise WorkflowInvalid("策略没有有效商品，无法创建任务")
+    if len(links) > account_config.max_active_products:
+        raise WorkflowInvalid(f"有效商品数量超过账户上限 {account_config.max_active_products}")
+    min_roi = _money(account_config.min_roi)
+    strategy_roi = strategy.rule_config.get("target_roi")
+    if strategy_roi is not None and _money(strategy_roi) < min_roi:
+        raise WorkflowInvalid(f"策略目标 ROI 不能低于账户风险底线 {min_roi}")
 
     snapshot = {
         "strategy_id": strategy.id, "name": strategy.name,
         "version": strategy.version, "decision_mode": strategy.decision_mode,
         "objective": strategy.objective, "rule_config": dict(strategy.rule_config or {}),
         "products": [],
+        "account_guardrails": {
+            "daily_budget_limit": str(account_config.daily_budget_limit),
+            "total_budget_limit": str(account_config.total_budget_limit),
+            "product_budget_limit": str(account_config.product_budget_limit),
+            "min_roi": str(account_config.min_roi),
+            "max_active_products": account_config.max_active_products,
+        },
     }
     task = DeliveryTask(
         task_no=f"DT-{datetime.utcnow():%Y%m%d%H%M%S}-{uuid4().hex[:6].upper()}",
@@ -161,6 +201,8 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
         if allocations:
             allocations[0] += total - sum(allocations)
     for (task_product, _), amount in zip(task_products, allocations):
+        if amount > account_config.product_budget_limit:
+            raise WorkflowInvalid(f"单商品预算超过账户上限 ¥{account_config.product_budget_limit}")
         db.add(DeliveryBudgetAllocation(
             budget_plan_id=plan.id, task_product_id=task_product.id,
             allocated_budget=amount, spent_amount=Decimal("0.00"),
@@ -203,11 +245,16 @@ def update_budget_plan(db: Session, task_id: int, values: dict):
     strategy = db.get(DeliveryStrategy, task.strategy_id)
     if strategy is None:
         raise WorkflowNotFound("关联策略不存在")
+    account_config = get_account_config(db, task.account_id)
     new_total = _money(values.get("total_budget", plan.total_budget))
     new_daily = _money(values.get("daily_budget", plan.daily_budget))
     configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
     if new_daily > configured_daily:
         raise WorkflowInvalid(f"每日预算不能超过策略预算上限 ¥{configured_daily}")
+    if new_daily > account_config.daily_budget_limit:
+        raise WorkflowInvalid(f"每日预算超过账户上限 ¥{account_config.daily_budget_limit}")
+    if new_total > account_config.total_budget_limit:
+        raise WorkflowInvalid(f"任务总预算超过账户上限 ¥{account_config.total_budget_limit}")
     if new_total < new_daily:
         raise WorkflowInvalid("任务总预算不能低于每日预算")
     allocated = sum(
@@ -271,6 +318,8 @@ def update_allocations(db: Session, task_id: int, values: dict):
             raise WorkflowInvalid("预算分配项无效或重复")
         seen.add(allocation_id)
         amount = _money(item["allocated_budget"])
+        if amount > get_account_config(db, task.account_id).product_budget_limit:
+            raise WorkflowInvalid("单商品预算超过账户上限")
         if amount < 0:
             raise WorkflowInvalid("商品预算不能为负数")
         total += amount
