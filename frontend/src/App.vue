@@ -457,7 +457,7 @@ onBeforeUnmount(() => {
       </section>
 
       <section v-if="activeSection === 'analytics'" id="analytics" class="content-section analytics-section">
-        <div class="section-heading"><div><div class="eyebrow">BUSINESS PERFORMANCE</div><h2>计划经营分析</h2><p>按当前统计窗口汇总账户与计划表现；不提供历史趋势，也不修改投放数据。</p></div><el-button :loading="analyticsLoading" @click="loadAnalytics">刷新分析</el-button></div>
+        <div class="section-heading"><div><div class="eyebrow">BUSINESS PERFORMANCE</div><h2>计划经营分析</h2><p>按当前统计窗口汇总账户与计划表现，并查看历史指标快照趋势；仅分析，不修改投放数据。</p></div><el-button :loading="analyticsLoading" @click="loadAnalytics">刷新分析</el-button></div>
         <div class="filter-bar">
           <el-select v-model="analyticsAccountFilter" clearable placeholder="全部账户" class="filter-select">
             <el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" />
@@ -506,8 +506,8 @@ onBeforeUnmount(() => {
               <el-button type="primary" :loading="snapshotLoading" @click="loadSnapshotTrend">查询趋势</el-button>
             </div>
             <div v-loading="snapshotLoading" class="snapshot-chart-card">
-              <div v-if="snapshotData?.items.length" ref="snapshotChartRef" class="snapshot-chart"></div>
-              <div v-else class="empty-panel">暂无历史快照。定时采集任务每 30 分钟运行一次，首次采集后趋势图才会出现数据。</div>
+              <div ref="snapshotChartRef" class="snapshot-chart" v-show="!!snapshotData?.items.length"></div>
+              <div v-if="!snapshotData?.items.length" class="empty-panel">暂无历史快照。定时采集任务每 30 分钟运行一次，首次采集后趋势图才会出现数据。</div>
             </div>
             <div class="analytics-note">口径说明：消耗、成交金额和 ROI 展示各采集时点的统计窗口累计值，不代表所选时间段的新增量。统计窗口变化、累计值回落、源数据过期或时间倒退会标记为质量异常，不据此计算负向增量。当前数据为 Mock。</div>
           </template>
