@@ -44,11 +44,12 @@
 
 ## 4. 调度任务
 
-- Celery Beat 使用 `crontab(minute="*/30")` 调度。
-- 任务名：`app.tasks.snapshots.capture_plan_metric_snapshots`。
-- 采集所有当前 AdPlan 记录，读取当前存储指标并写入快照。
-- 任务仅访问本地数据库，不调用外部平台。
-- 唯一约束与采集槽位查询共同保证任务重试幂等。
+- Mock 指标刷新：Celery Beat 每 10 分钟执行 `app.tasks.mock_metrics.refresh_mock_plan_metrics`。
+- Mock 指标刷新只查询 `AdPlan.is_mock=true` 的计划；运行中计划的消耗每次增加 1.00、成交金额每次增加 1.50，并重新计算 ROI；暂停计划只刷新源更新时间，不增加累计指标。
+- 以 `data_updated_at` 作为每个计划的刷新检查点，10 分钟内重复投递会跳过，避免任务重试造成指标重复增长。
+- 非 Mock 计划完全不修改；刷新任务只访问本地数据库，不调用千川 API。
+- 历史快照：Celery Beat 使用 `crontab(minute="*/30")` 调度，任务名为 `app.tasks.snapshots.capture_plan_metric_snapshots`。
+- 快照任务采集所有计划的当前存储指标并写入历史快照；唯一约束与采集槽位查询共同保证同槽位重复采集幂等。
 
 ## 5. API
 
