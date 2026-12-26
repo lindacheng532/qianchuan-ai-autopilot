@@ -79,6 +79,7 @@ def test_snapshot_query_filters_account_plan_and_time(db_session, account, plan)
 
     result = get_metric_snapshots(
         account_id=account.id,
+        ad_plan_id=plan.id,
         plan_id=plan.plan_id,
         start_at=captured_at - timedelta(minutes=1),
         end_at=captured_at + timedelta(minutes=1),
