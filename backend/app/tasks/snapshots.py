@@ -2,7 +2,7 @@ from celery.utils.log import get_task_logger
 
 from app.celery_app import celery_app
 from app.db.session import SessionLocal
-from app.services.metric_snapshots import collect_metric_snapshots
+from app.services.analytics.metric_snapshots import collect_metric_snapshots
 
 logger = get_task_logger(__name__)
 
