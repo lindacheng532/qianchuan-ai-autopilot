@@ -3,18 +3,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import type { Account, Plan, Alert, Rule, OperationLog, AnalyticsPlan, AnalyticsAccount, AnalyticsData, MetricSnapshot, MetricSnapshotData, Diagnosis } from './types/domain'
+import type { Account, Plan, Alert, Rule, AnalyticsPlan, AnalyticsAccount, AnalyticsData, MetricSnapshot, MetricSnapshotData, Diagnosis } from './types/domain'
 import { getHealth } from './services/api/system'
 import { getAccounts } from './services/api/accounts'
 import { getPlans, updateMockPlanData } from './services/api/plans'
 import { getAlerts, transitionAlert, batchTransitionAlerts } from './services/api/alerts'
 import { getRules, createRule, updateRule } from './services/api/rules'
 import { getPlanAnalytics, getMetricSnapshots } from './services/api/analytics'
-import { getOperationLogs } from './services/api/operationLogs'
 import { runMonitoringOnce } from './services/api/monitoring'
 import { getAlertDiagnosis } from './services/api/diagnostics'
 import { navigationItems } from './app/navigation'
 import { money, roiText, operatorText, planScopeText, alertStatusLabel, operationLabel, logDetailText, formatTime, utcTimestamp } from './utils/formatters'
+import { useOperationLogs } from './features/operation-logs/useOperationLogs'
 const apiStatus = ref('检测中')
 const loading = ref(false)
 const monitorLoading = ref(false)
@@ -54,15 +54,11 @@ const snapshotPlanFilter = ref<number | null>(null)
 const snapshotRange = ref('7d')
 const snapshotChartRef = ref<HTMLDivElement | null>(null)
 let snapshotChart: echarts.ECharts | null = null
-const operationLogs = ref<OperationLog[]>([])
-const operationLogsTotal = ref(0)
-const operationLogsLoading = ref(false)
-const logAccountFilter = ref<number | null>(null)
-const logPlanFilter = ref('')
-const logOperationFilter = ref('ALL')
-const logResultFilter = ref('ALL')
-const logPage = ref(1)
-const logPageSize = ref(20)
+const {
+  operationLogs, operationLogsTotal, operationLogsLoading,
+  logAccountFilter, logPlanFilter, logOperationFilter, logResultFilter,
+  logPage, logPageSize, loadOperationLogs, applyLogFilters,
+} = useOperationLogs()
 const ruleForm = ref({
   name: 'ROI 止损规则', interval_minutes: 10, stat_window: 'TODAY',
   min_spend: 100, roi_operator: 'LT', roi_threshold: 1.5, action_type: 'PAUSE',
@@ -190,31 +186,6 @@ async function loadSnapshotTrend() {
   } finally {
     snapshotLoading.value = false
   }
-}
-
-async function loadOperationLogs() {
-  operationLogsLoading.value = true
-  try {
-    const response = await getOperationLogs({
-      account_id: logAccountFilter.value ?? undefined,
-      plan_id: logPlanFilter.value.trim() || undefined,
-      operation: logOperationFilter.value === 'ALL' ? undefined : logOperationFilter.value,
-      result: logResultFilter.value === 'ALL' ? undefined : logResultFilter.value,
-      page: logPage.value,
-      page_size: logPageSize.value,
-    })
-    operationLogs.value = response.items
-    operationLogsTotal.value = response.total
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '读取操作日志失败')
-  } finally {
-    operationLogsLoading.value = false
-  }
-}
-
-function applyLogFilters() {
-  logPage.value = 1
-  loadOperationLogs()
 }
 
 async function runMonitor() {
