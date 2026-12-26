@@ -218,3 +218,15 @@
 | GET | /api/v1/analytics/snapshots | 查询历史指标快照；支持 account_id、plan_id、start_at、end_at、limit |
 
 安全边界：当前数据仍为 Mock；任务和 API 均不调用千川接口，不执行广告操作；`auto_execute=false` 保持不变。
+
+
+## Mock 指标刷新机制（2026-12-26）
+
+- 新增每 10 分钟执行的本地 Mock 指标刷新任务，解决演示计划初始化后 `data_updated_at` 不再更新、导致所有历史快照持续标记 `STALE` 的问题。
+- 仅刷新 `AdPlan.is_mock=true` 的计划；非 Mock 计划完全不修改。
+- 运行中 Mock 计划每轮模拟增加消耗 1.00、成交金额 1.50，并重新计算 ROI；暂停计划只刷新源更新时间，不增加累计指标。
+- 使用 `data_updated_at` 作为 10 分钟刷新检查点，重复投递不会在刷新间隔内重复增加指标。
+- 新增测试覆盖运行中计划、暂停计划、非 Mock 计划隔离和重复执行幂等。
+- 保持快照数据质量阈值 30 分钟不变；不清理或覆盖历史快照。
+- 不接入真实千川 API，不执行计划暂停/恢复、预算或出价修改；`auto_execute=false` 保持不变。
+- 本项代码已提交，等待 GitHub Actions 和用户本地部署验证。
