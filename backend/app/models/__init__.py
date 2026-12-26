@@ -1,11 +1,15 @@
-from app.models.entities import (
-    AdvertiserAccount,
-    AdPlan,
-    MetricSnapshot,
-    MonitorRule,
-    AlertEvent,
-    OperationLog,
-)
+"""Public model exports.
+
+Alembic imports this package to register every mapped table in Base.metadata.
+Keep all domain model imports here.
+"""
+
+from app.models.accounts import AdvertiserAccount
+from app.models.alerts import AlertEvent
+from app.models.metric_snapshots import MetricSnapshot
+from app.models.operation_logs import OperationLog
+from app.models.plans import AdPlan
+from app.models.rules import MonitorRule
 
 __all__ = [
     "AdvertiserAccount",
