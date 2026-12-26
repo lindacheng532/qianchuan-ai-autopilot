@@ -175,3 +175,8 @@ def test_account_config_updates_are_persisted(db_session, account):
     assert config.daily_budget_limit == Decimal("8000.00")
     assert config.default_decision_mode == "AI_AUTO"
     assert config.risk_config["pause_on_low_roi"] is True
+
+    with pytest.raises(workflow.WorkflowInvalid, match="不能高于账户总预算上限"):
+        workflow.update_account_config(db_session, account.id, {
+            "daily_budget_limit": Decimal("60000.00"),
+        })
