@@ -7,7 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer,
+    Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON,
     Numeric, String, Text, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -127,5 +127,5 @@ class ProductMetricSnapshot(Base):
     source_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     captured_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     quality_status: Mapped[str] = mapped_column(String(16), default="UNKNOWN")
-    quality_flags: Mapped[str] = mapped_column(Text, default="[]")
+    quality_flags: Mapped[list] = mapped_column(JSON, default=list)
     is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
