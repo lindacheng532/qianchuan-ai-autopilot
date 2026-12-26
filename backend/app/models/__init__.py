@@ -9,6 +9,7 @@ from app.models.alerts import AlertEvent
 from app.models.metric_snapshots import MetricSnapshot
 from app.models.operation_logs import OperationLog
 from app.models.plans import AdPlan
+from app.models.products import AccountProduct, Product, ProductCost, ProductMetricSnapshot, Store, StoreProduct
 from app.models.rules import MonitorRule
 
 __all__ = [
@@ -18,4 +19,10 @@ __all__ = [
     "MonitorRule",
     "AlertEvent",
     "OperationLog",
+    "Store",
+    "Product",
+    "StoreProduct",
+    "AccountProduct",
+    "ProductCost",
+    "ProductMetricSnapshot",
 ]
