@@ -57,15 +57,14 @@ backend/app/
 │   ├── rules.py
 │   ├── alerts.py
 │   ├── diagnostics.py
-│   ├── metric_snapshots.py
+│   ├── analytics.py
 │   ├── operation_logs.py
 │   └── health.py
 ├── schemas/
 │   ├── accounts.py
 │   ├── plans.py
 │   ├── rules.py
-│   ├── alerts.py
-│   └── analytics.py
+│   └── alerts.py
 ├── models/
 │   ├── accounts.py
 │   ├── plans.py
