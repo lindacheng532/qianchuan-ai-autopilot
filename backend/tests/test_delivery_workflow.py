@@ -4,7 +4,7 @@ from datetime import datetime
 import pytest
 
 from app.models import AccountProduct, Product, ProductCost
-from app.models.delivery import DeliveryDecision, DeliveryStrategy
+from app.models.delivery import DeliveryDecision, DeliveryStrategy, DeliveryStrategyProduct
 from app.services import delivery_strategy
 from app.services import delivery_workflow as workflow
 
@@ -145,3 +145,33 @@ def test_budget_plan_adjustment_records_audit_and_respects_strategy_limit(db_ses
         workflow.update_budget_plan(db_session, task.id, {
             "daily_budget": Decimal("600.00"), "reason": "超出策略上限",
         })
+
+
+
+def test_account_budget_guardrails_reject_task_over_account_limit(db_session, account):
+    strategy, _ = _active_strategy(db_session, account, "AI_ASSISTED")
+    config = workflow.get_account_config(db_session, account.id)
+    config.daily_budget_limit = Decimal("300.00")
+    with pytest.raises(workflow.WorkflowInvalid, match="超过账户上限"):
+        _create_task(db_session, strategy)
+
+
+def test_account_roi_floor_cannot_be_overridden_by_product(db_session, account):
+    strategy, _ = _active_strategy(db_session, account, "AI_ASSISTED")
+    config = workflow.get_account_config(db_session, account.id)
+    config.min_roi = Decimal("2.0000")
+    product_link = db_session.query(DeliveryStrategyProduct).filter_by(strategy_id=strategy.id).one()
+    product_link.target_roi = Decimal("1.5000")
+    with pytest.raises(workflow.WorkflowInvalid, match="不能低于账户风险底线"):
+        _create_task(db_session, strategy)
+
+
+def test_account_config_updates_are_persisted(db_session, account):
+    config = workflow.update_account_config(db_session, account.id, {
+        "daily_budget_limit": Decimal("8000.00"),
+        "default_decision_mode": "AI_AUTO",
+        "risk_config": {"pause_on_low_roi": True},
+    })
+    assert config.daily_budget_limit == Decimal("8000.00")
+    assert config.default_decision_mode == "AI_AUTO"
+    assert config.risk_config["pause_on_low_roi"] is True
