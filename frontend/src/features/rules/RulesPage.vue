@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createRule, updateRule } from '../../services/api/rules'
-import { money, operatorText, planScopeText, roiText } from '../../utils/formatters'
-import type { Account, Plan, Rule } from '../../types/domain'
+import { money, operatorText, planScopeText, roiText } from '../../utils/formatters'\nimport { getErrorMessage } from '../../utils/errors'
+import type { Account, Plan, Rule, RulePayload } from '../../types/domain'
 
 const props = defineProps<{
   rules: Rule[]
@@ -93,7 +93,7 @@ async function saveRule() {
   }
   savingRule.value = true
   try {
-    const payload = { ...ruleForm.value, auto_execute: false }
+    const payload: RulePayload = { ...ruleForm.value, auto_execute: false }
     if (editingRuleId.value) {
       await updateRule(editingRuleId.value, payload)
       ElMessage.success('规则已更新')
