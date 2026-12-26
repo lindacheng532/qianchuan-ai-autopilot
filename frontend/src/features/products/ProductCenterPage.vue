@@ -71,8 +71,9 @@ const filteredProducts = computed(() => products.value.filter(product =>
 ))
 const productStoreIds = ref<Set<number>>(new Set())
 const activeAccounts = computed(() => props.accounts.filter(account => account.status === 'ACTIVE'))
+const activeAccountLinks = computed(() => accountLinks.value.filter(link => link.status === 'ACTIVE'))
 const availableAccounts = computed(() => activeAccounts.value.filter(account =>
-  !accountLinks.value.some(link => link.account_id === account.id)
+  !activeAccountLinks.value.some(link => link.account_id === account.id)
 ))
 const availableProducts = computed(() => products.value.filter(product =>
   !storeListings.value.some(link => link.product_id === product.id && link.listing_status === 'ACTIVE')
@@ -427,9 +428,8 @@ function dateText(value: string | null | undefined) {
           </el-select>
           <el-button type="primary" :disabled="!selectedAccountId" :loading="saving" @click="addAccountLink">关联账户</el-button>
         </div>
-        <el-table :data="accountLinks" size="small" stripe empty-text="暂无关联广告账户">
+        <el-table :data="activeAccountLinks" size="small" stripe empty-text="暂无关联广告账户">
           <el-table-column label="广告账户" min-width="180"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.account.account_name }}</strong><span>{{ scope.row.account.account_id }}</span></div></template></el-table-column>
-          <el-table-column label="状态" width="90"><template #default="scope">{{ scope.row.status === 'ACTIVE' ? '已关联' : '已停用' }}</template></el-table-column>
           <el-table-column label="操作" width="90"><template #default="scope"><el-button link type="danger" @click="removeAccountLink(scope.row.account_id)">解除关联</el-button></template></el-table-column>
         </el-table>
       </div>
