@@ -16,7 +16,7 @@ class AdPlan(Base):
     plan_id: Mapped[str] = mapped_column(String(64), index=True)
     plan_name: Mapped[str] = mapped_column(String(200))
     product_name: Mapped[str] = mapped_column(String(200), default="")
-    product_id: Mapped[int | None] = mapped_column(ForeignKey("product.id"), nullable=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("product.id", name="fk_ad_plan_product_id_product"), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="RUNNING")
     spend: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
     revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
