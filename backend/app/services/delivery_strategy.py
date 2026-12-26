@@ -97,6 +97,9 @@ def change_strategy_status(
         account = db.get(AdvertiserAccount, row.account_id)
         if account is None or account.status != "ACTIVE":
             raise StrategyInvalidState("广告账户已停用，不能启用策略")
+        # SessionLocal disables autoflush; persist pending account/product state changes
+        # before validating the strategy's effective product associations.
+        db.flush()
         active_products = db.scalar(
             select(DeliveryStrategyProduct.id)
             .join(AccountProduct, AccountProduct.id == DeliveryStrategyProduct.account_product_id)
