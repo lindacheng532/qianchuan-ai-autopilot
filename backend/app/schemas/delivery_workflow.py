@@ -1,0 +1,94 @@
+"""Schemas for delivery tasks, budgets, decisions and simulated execution."""
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class DeliveryTaskCreate(BaseModel):
+    strategy_id: int = Field(gt=0)
+    total_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    daily_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    allocation_mode: Literal["MANUAL", "PRIORITY", "AI_OPTIMIZED"] = "PRIORITY"
+
+
+class BudgetAllocationUpdate(BaseModel):
+    allocations: list[dict]
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class BudgetPlanOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    task_id: int
+    total_budget: Decimal
+    daily_budget: Decimal
+    allocation_mode: str
+    status: str
+
+
+class BudgetAllocationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    budget_plan_id: int
+    task_product_id: int
+    allocated_budget: Decimal
+    spent_amount: Decimal
+
+
+class DeliveryTaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    task_no: str
+    strategy_id: int
+    account_id: int
+    strategy_version: int
+    decision_mode: str
+    objective: str
+    strategy_snapshot: dict
+    status: str
+    is_mock: bool
+    created_at: datetime
+
+
+class DecisionReview(BaseModel):
+    approved: bool
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class HumanDecisionCreate(BaseModel):
+    decision_type: str = Field(default="START", max_length=30)
+    recommendation: dict = Field(default_factory=dict)
+    reasoning: str | None = Field(default=None, max_length=4000)
+
+
+class DecisionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    task_id: int
+    decision_type: str
+    decision_source: str
+    status: str
+    recommendation: dict
+    reasoning: str | None
+    reviewed_by: int | None
+    reviewed_at: datetime | None
+    review_comment: str | None
+    created_at: datetime
+
+
+class ExecutionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    execution_no: str
+    idempotency_key: str
+    task_id: int
+    decision_id: int
+    execution_type: str
+    status: str
+    request_snapshot: dict
+    result_snapshot: dict
+    error_message: str | None
+    is_simulated: bool
+    created_at: datetime
