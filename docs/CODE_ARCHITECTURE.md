@@ -74,10 +74,15 @@ backend/app/
 │   └── operation_logs.py
 ├── services/
 │   ├── monitoring/
-│   ├── alerts/
+│   │   └── rule_engine.py
 │   ├── diagnostics/
+│   │   └── alert_diagnosis.py
 │   ├── analytics/
-│   └── mock_data/
+│   │   └── metric_snapshots.py
+│   ├── mock_data/
+│   │   └── metrics.py
+│   └── bootstrap/
+│       └── seed.py
 ├── tasks/
 │   ├── monitoring.py
 │   ├── snapshots.py
