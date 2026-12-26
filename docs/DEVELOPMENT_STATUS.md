@@ -208,7 +208,7 @@
 - [x] 新增只读接口 `GET /api/v1/analytics/snapshots`，支持账户、平台计划 ID、时间范围和 limit 筛选。
 - [x] 经营分析页面增加单计划消耗、成交金额和 ROI 历史趋势图，支持近 24 小时、近 7 天和近 30 天。
 - [x] 趋势只展示统计窗口累计原始观测值，不计算区间增量，不跨窗口推导结论。
-- [x] GitHub Actions 后端测试与前端构建通过：后端 29 项测试通过，前端 TypeScript 检查和 Vite 构建通过（run `51910987989`）。
+- [x] GitHub Actions 后端测试与前端构建通过：后端 29 项测试通过，前端 TypeScript 检查和 Vite 构建通过（run `51911107219`）。
 - [ ] 用户本地拉取、Alembic 迁移、Docker 部署和趋势页面验收。
 
 ### Phase 2 新增 API
