@@ -141,3 +141,15 @@ def test_product_metric_snapshot_is_store_scoped_and_marks_mock_data(db_session)
     assert saved.gross_revenue == Decimal("800.00")
     assert saved.is_mock is True
     assert saved.source == "MOCK"
+
+
+def test_legacy_ad_plan_can_be_linked_to_product_without_replacing_product_name(
+    db_session, plan
+):
+    product = _product(db_session)
+    plan.product_id = product.id
+    db_session.commit()
+
+    db_session.refresh(plan)
+    assert plan.product_id == product.id
+    assert plan.product_name == "测试商品"
