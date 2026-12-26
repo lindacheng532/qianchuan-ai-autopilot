@@ -1,5 +1,7 @@
+from decimal import Decimal
+
 from app.models import AccountProduct, AdvertiserAccount, Product
-from app.models.delivery import DeliveryStrategy, DeliveryStrategyProduct
+from app.models.delivery import DeliveryAccountConfig, DeliveryStrategy, DeliveryStrategyProduct
 from app.services import delivery_strategy as service
 
 
@@ -118,3 +120,26 @@ def test_archived_strategy_is_terminal(db_session, account):
         assert False, "归档策略不允许重新启用"
     except service.StrategyInvalidState as exc:
         assert "不允许" in str(exc)
+
+
+def test_strategy_activation_respects_account_budget_guardrail(db_session, account):
+    _, link = _product_link(db_session, account)
+    strategy = _strategy(db_session, account)
+    strategy.rule_config = {"daily_budget": 500, "target_roi": 3}
+    service.add_strategy_product(
+        db_session, strategy.id,
+        {"account_product_id": link.id, "priority": 100, "target_roi": None},
+    )
+    db_session.add(DeliveryAccountConfig(
+        account_id=account.id, default_decision_mode="AI_ASSISTED",
+        daily_budget_limit=Decimal("300.00"), total_budget_limit=Decimal("10000.00"),
+        product_budget_limit=Decimal("1000.00"), min_roi=Decimal("1.0000"),
+        max_active_products=100, risk_config={}, is_mock=True,
+    ))
+    db_session.flush()
+
+    try:
+        service.change_strategy_status(db_session, strategy.id, "ACTIVE")
+        assert False, "策略每日预算超过账户上限时不应启用"
+    except service.StrategyInvalidState as exc:
+        assert "超过账户上限" in str(exc)
