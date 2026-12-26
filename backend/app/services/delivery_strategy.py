@@ -2,7 +2,7 @@
 
 All operations are mock-only in this phase. No external Qianchuan API is called.
 """
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -103,13 +103,17 @@ def change_strategy_status(
             select(DeliveryAccountConfig).where(DeliveryAccountConfig.account_id == row.account_id)
         )
         if account_config is not None:
-            configured_daily = Decimal(str(row.rule_config.get("daily_budget", 0)))
+            try:
+                configured_daily = Decimal(str(row.rule_config.get("daily_budget", 0)))
+                strategy_roi_value = row.rule_config.get("target_roi")
+                strategy_roi = Decimal(str(strategy_roi_value)) if strategy_roi_value is not None else None
+            except (InvalidOperation, TypeError, ValueError) as exc:
+                raise StrategyInvalidState("策略预算或目标 ROI 配置格式无效") from exc
             if configured_daily > account_config.daily_budget_limit:
                 raise StrategyInvalidState(
                     f"策略每日预算超过账户上限 ¥{account_config.daily_budget_limit}"
                 )
-            strategy_roi = row.rule_config.get("target_roi")
-            if strategy_roi is not None and Decimal(str(strategy_roi)) < account_config.min_roi:
+            if strategy_roi is not None and strategy_roi < account_config.min_roi:
                 raise StrategyInvalidState(
                     f"策略目标 ROI 不能低于账户风险底线 {account_config.min_roi}"
                 )
