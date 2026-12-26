@@ -241,8 +241,9 @@
 - 已将操作日志页面迁移至 `features/operation-logs/OperationLogsPage.vue`，并将查询、筛选、分页和重置状态封装到 `useOperationLogs.ts`。
 - 已将经营分析与历史趋势页面迁移至 `features/analytics/AnalyticsPage.vue`，将 ECharts 初始化、销毁、窗口 resize、快照查询和分析筛选状态收敛到该功能模块。
 - 已将异常告警页面及告警详情诊断弹窗迁移至 `features/alerts/AlertCenterPage.vue`，将告警筛选、分页、选择、批量确认/关闭、单条状态更新和只读诊断逻辑收敛到该功能模块；通过 `refresh` 事件让应用壳刷新仪表盘数据。
-- 上述页面抽离后，`App.vue` 从约 45 KB 缩减至约 28 KB，保留应用壳、导航和其他页面编排。
+- 已将监控规则列表与规则编辑弹窗迁移至 `features/rules/RulesPage.vue`，将规则表单、账户/计划范围联动、创建和更新逻辑收敛到该功能模块；保存后通过 `refresh` 事件通知应用壳重新加载规则。
+- 上述页面抽离后，`App.vue` 从最初约 76 KB 缩减至约 10.6 KB，主要保留应用壳、导航、总览和广告计划页面编排。
 - 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
-- 操作日志与经营分析页面抽离的 CI 已通过。异常告警页面抽离后的 CI 正在运行，最终结果待确认。
-- 下一步继续拆分规则和广告计划页面，再整理后端 schemas 和模型边界。
+- 操作日志、经营分析及异常告警页面抽离后的 CI 已通过。
+- 监控规则页面抽离已提交，最新 CI 待完成；下一步拆分广告计划页面，再整理后端 schemas 和模型边界。
 - CI 及用户本地 Docker 验收全部完成前不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
