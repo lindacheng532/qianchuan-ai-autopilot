@@ -50,6 +50,23 @@ def upgrade() -> None:
         )
         op.create_index("ix_product_name", "product", ["product_name"], unique=False)
 
+    # Keep legacy product_name values intact; product_id is nullable until records
+    # are explicitly matched to the normalized product catalog.
+    inspector = sa.inspect(op.get_bind())
+    ad_plan_columns = {column["name"] for column in inspector.get_columns("ad_plan")}
+    if "product_id" not in ad_plan_columns:
+        op.add_column("ad_plan", sa.Column("product_id", sa.Integer(), nullable=True))
+        op.create_foreign_key(
+            "fk_ad_plan_product_id_product",
+            "ad_plan",
+            "product",
+            ["product_id"],
+            ["id"],
+        )
+    ad_plan_indexes = {index["name"] for index in sa.inspect(op.get_bind()).get_indexes("ad_plan")}
+    if "ix_ad_plan_product_id" not in ad_plan_indexes:
+        op.create_index("ix_ad_plan_product_id", "ad_plan", ["product_id"], unique=False)
+
     tables = _tables()
     if "store_product" not in tables:
         op.create_table(
