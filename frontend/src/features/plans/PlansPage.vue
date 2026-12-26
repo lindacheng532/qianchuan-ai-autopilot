@@ -41,7 +41,7 @@ function openMockDialog(plan: Plan) {
     spend: Number(plan.spend),
     roi: Number(plan.roi),
     data_age_minutes: Math.max(0, Math.floor((Date.now() - new Date(plan.data_updated_at).getTime()) / 60000)),
-    status: plan.status,
+    status: plan.status === 'PAUSED' ? 'PAUSED' : 'RUNNING',
   }
   mockDialogVisible.value = true
 }
