@@ -399,6 +399,10 @@ async function saveMockData() {
 }
 
 function goTo(section: string) {
+  if (section !== 'analytics') {
+    snapshotChart?.dispose()
+    snapshotChart = null
+  }
   activeSection.value = section
   window.scrollTo({ top: 0, behavior: 'smooth' })
   if (section === 'logs') loadOperationLogs()
