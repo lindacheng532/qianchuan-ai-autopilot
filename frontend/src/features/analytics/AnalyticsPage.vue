@@ -53,7 +53,7 @@ function renderSnapshotChart() {
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'cross' },
-      formatter: (params: any) => {
+      formatter: (params) => {
         const rows = Array.isArray(params) ? params : [params]
         const timestamp = Number(rows[0]?.axisValue)
         const matched = items.find(item => utcTimestamp(item.captured_at) === timestamp)
