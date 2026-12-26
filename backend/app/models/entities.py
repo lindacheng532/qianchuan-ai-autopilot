@@ -41,6 +41,28 @@ class AdPlan(Base):
     account: Mapped[AdvertiserAccount] = relationship(back_populates="plans")
 
 
+class MetricSnapshot(Base):
+    __tablename__ = "metric_snapshot"
+    __table_args__ = (
+        UniqueConstraint("ad_plan_id", "capture_bucket", name="uq_metric_snapshot_plan_bucket"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("advertiser_account.id"), index=True)
+    ad_plan_id: Mapped[int] = mapped_column(ForeignKey("ad_plan.id"), index=True)
+    plan_id: Mapped[str] = mapped_column(String(64), index=True)
+    stat_window: Mapped[str] = mapped_column(String(32))
+    spend: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    roi: Mapped[Decimal] = mapped_column(Numeric(10, 4))
+    source_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    captured_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    capture_bucket: Mapped[datetime] = mapped_column(DateTime)
+    quality_status: Mapped[str] = mapped_column(String(16), default="OK")
+    quality_flags: Mapped[list] = mapped_column(JSON, default=list)
+    is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class MonitorRule(Base):
     __tablename__ = "monitor_rule"
 
@@ -59,7 +81,6 @@ class MonitorRule(Base):
     priority: Mapped[int] = mapped_column(Integer, default=100)
     version: Mapped[int] = mapped_column(Integer, default=1)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    # Empty scope means all accounts/plans; values are internal database IDs.
     account_ids: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
     ad_plan_ids: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
