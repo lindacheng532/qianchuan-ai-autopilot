@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.schemas.delivery_workflow import (
     BudgetAdjustmentOut, BudgetAllocationOut, BudgetAllocationUpdate, BudgetPlanOut, BudgetPlanUpdate,
+    DeliveryAccountConfigOut, DeliveryAccountConfigUpdate,
     DecisionOut, DecisionReview, DeliveryTaskCreate, DeliveryTaskOut,
     ExecutionOut, HumanDecisionCreate,
 )
@@ -24,6 +25,35 @@ def _commit(db: Session):
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail="数据冲突，请刷新后重试") from exc
+
+
+@router.get("/accounts/{account_id}/config", response_model=DeliveryAccountConfigOut)
+def get_account_config(account_id: int, db: Session = Depends(get_db)):
+    try:
+        row = service.get_account_config(db, account_id)
+        _commit(db)
+        db.refresh(row)
+        return row
+    except service.DeliveryWorkflowError as exc:
+        db.rollback()
+        _handle(exc)
+
+
+@router.put("/accounts/{account_id}/config", response_model=DeliveryAccountConfigOut)
+def update_account_config(
+    account_id: int, payload: DeliveryAccountConfigUpdate, db: Session = Depends(get_db)
+):
+    try:
+        values = payload.model_dump(exclude_unset=True, exclude_none=True)
+        if not values:
+            raise HTTPException(status_code=422, detail="至少提供一个需要更新的账户配置")
+        row = service.update_account_config(db, account_id, values)
+        _commit(db)
+        db.refresh(row)
+        return row
+    except service.DeliveryWorkflowError as exc:
+        db.rollback()
+        _handle(exc)
 
 
 @router.get("/tasks", response_model=list[DeliveryTaskOut])
