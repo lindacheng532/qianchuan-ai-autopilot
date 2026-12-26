@@ -57,7 +57,7 @@ let snapshotChart: echarts.ECharts | null = null
 const {
   operationLogs, operationLogsTotal, operationLogsLoading,
   logAccountFilter, logPlanFilter, logOperationFilter, logResultFilter,
-  logPage, logPageSize, loadOperationLogs, applyLogFilters,
+  logPage, logPageSize, loadOperationLogs, applyLogFilters, resetLogFilters,
 } = useOperationLogs()
 const ruleForm = ref({
   name: 'ROI 止损规则', interval_minutes: 10, stat_window: 'TODAY',
@@ -549,7 +549,7 @@ onBeforeUnmount(() => {
             <el-option label="全部结果" value="ALL" /><el-option label="成功" value="SUCCESS" />
           </el-select>
           <el-button type="primary" @click="applyLogFilters">筛选</el-button>
-          <el-button @click="logAccountFilter = null; logPlanFilter = ''; logOperationFilter = 'ALL'; logResultFilter = 'ALL'; applyLogFilters()">重置</el-button>
+          <el-button @click="resetLogFilters">重置</el-button>
         </div>
         <div v-loading="operationLogsLoading" class="table-card">
           <el-table class="data-table" :fit="true" height="520" :data="operationLogs" stripe empty-text="暂无操作记录">
