@@ -55,7 +55,7 @@ const statusLabel = (status: string) => ({
 }[status] || status)
 const statusType = (status: string): 'success' | 'warning' | 'info' => ({
   DRAFT: 'info', ACTIVE: 'success', PAUSED: 'warning', ARCHIVED: 'info',
-}[status] || 'info')
+} as Record<string, 'success' | 'warning' | 'info'>)[status] || 'info'
 
 function accountName(id: number) {
   return props.accounts.find(item => item.id === id)?.account_name || `账户 #${id}`
