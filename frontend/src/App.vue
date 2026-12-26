@@ -88,6 +88,9 @@ const pagedAlerts = computed(() => {
 const availableRulePlans = computed(() => plans.value.filter(p =>
   ruleForm.value.account_ids.length === 0 || ruleForm.value.account_ids.includes(p.account_id)
 ))
+
+const accountName = (accountId: number) =>
+  accounts.value.find(account => account.id === accountId)?.account_name || '未知账户'
 async function loadDashboard(silent = false) {
   if (!silent) loading.value = true
   try {
