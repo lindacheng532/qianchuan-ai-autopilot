@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { updateMockPlanData } from '../../services/api/plans'
-import { formatTime, money, roiText } from '../../utils/formatters'\nimport { getErrorMessage } from '../../utils/errors'
+import { formatTime, money, roiText } from '../../utils/formatters'
+import { getErrorMessage } from '../../utils/errors'
 import type { Account, MockPlanUpdate, Plan } from '../../types/domain'
 
 const props = defineProps<{
