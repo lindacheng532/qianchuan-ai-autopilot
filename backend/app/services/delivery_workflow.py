@@ -237,6 +237,15 @@ def update_budget_plan(db: Session, task_id: int, values: dict):
     return plan
 
 
+def list_budget_adjustments(db: Session, task_id: int):
+    plan = get_budget_plan(db, task_id)
+    return list(db.scalars(
+        select(DeliveryBudgetAdjustment)
+        .where(DeliveryBudgetAdjustment.budget_plan_id == plan.id)
+        .order_by(DeliveryBudgetAdjustment.id.desc())
+    ).all())
+
+
 def list_allocations(db: Session, task_id: int):
     plan = get_budget_plan(db, task_id)
     return list(db.scalars(
