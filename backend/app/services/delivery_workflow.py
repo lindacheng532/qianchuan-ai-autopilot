@@ -195,6 +195,48 @@ def get_budget_plan(db: Session, task_id: int):
     return plan
 
 
+def update_budget_plan(db: Session, task_id: int, values: dict):
+    task = get_task(db, task_id)
+    plan = get_budget_plan(db, task_id)
+    if task.status not in {"PENDING", "DRAFT"} or plan.status not in {"DRAFT", "PAUSED"}:
+        raise WorkflowInvalid("任务开始执行后不能调整预算计划")
+    strategy = db.get(DeliveryStrategy, task.strategy_id)
+    if strategy is None:
+        raise WorkflowNotFound("关联策略不存在")
+    new_total = _money(values.get("total_budget", plan.total_budget))
+    new_daily = _money(values.get("daily_budget", plan.daily_budget))
+    configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
+    if new_daily > configured_daily:
+        raise WorkflowInvalid(f"每日预算不能超过策略预算上限 ¥{configured_daily}")
+    if new_total < new_daily:
+        raise WorkflowInvalid("任务总预算不能低于每日预算")
+    allocated = sum(
+        (row.allocated_budget for row in db.scalars(
+            select(DeliveryBudgetAllocation).where(DeliveryBudgetAllocation.budget_plan_id == plan.id)
+        ).all()),
+        Decimal("0.00"),
+    )
+    if new_total < allocated:
+        raise WorkflowInvalid("任务总预算不能低于当前商品预算分配总额")
+    reason = values["reason"]
+    if new_total != plan.total_budget:
+        db.add(DeliveryBudgetAdjustment(
+            budget_plan_id=plan.id, allocation_id=None, adjustment_scope="PLAN",
+            previous_amount=plan.total_budget, new_amount=new_total,
+            reason=f"总预算调整：{reason}", operator_type="HUMAN",
+        ))
+        plan.total_budget = new_total
+    if new_daily != plan.daily_budget:
+        db.add(DeliveryBudgetAdjustment(
+            budget_plan_id=plan.id, allocation_id=None, adjustment_scope="PLAN",
+            previous_amount=plan.daily_budget, new_amount=new_daily,
+            reason=f"每日预算调整：{reason}", operator_type="HUMAN",
+        ))
+        plan.daily_budget = new_daily
+    db.flush()
+    return plan
+
+
 def list_allocations(db: Session, task_id: int):
     plan = get_budget_plan(db, task_id)
     return list(db.scalars(
