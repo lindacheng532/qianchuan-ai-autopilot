@@ -148,6 +148,9 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
 
     task_products = []
     for strategy_product, link, product in links:
+        effective_roi = strategy_product.target_roi if strategy_product.target_roi is not None else strategy_roi
+        if effective_roi is not None and _money(effective_roi) < min_roi:
+            raise WorkflowInvalid(f"商品 {product.product_name} 的目标 ROI 不能低于账户风险底线 {min_roi}")
         cost = db.scalar(
             select(ProductCost).where(
                 ProductCost.product_id == product.id,
