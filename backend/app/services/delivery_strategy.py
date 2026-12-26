@@ -99,9 +99,13 @@ def change_strategy_status(
             raise StrategyInvalidState("广告账户已停用，不能启用策略")
         active_products = db.scalar(
             select(DeliveryStrategyProduct.id)
+            .join(AccountProduct, AccountProduct.id == DeliveryStrategyProduct.account_product_id)
+            .join(Product, Product.id == DeliveryStrategyProduct.product_id)
             .where(
                 DeliveryStrategyProduct.strategy_id == row.id,
                 DeliveryStrategyProduct.status == "ACTIVE",
+                AccountProduct.status == "ACTIVE",
+                Product.status == "ACTIVE",
             )
             .limit(1)
         )
@@ -182,6 +186,11 @@ def update_strategy_product(
     )
     if row is None:
         raise StrategyNotFound("策略商品不存在")
+    if values.get("status") == "ACTIVE":
+        link = db.get(AccountProduct, row.account_product_id)
+        product = db.get(Product, row.product_id)
+        if link is None or link.status != "ACTIVE" or product is None or product.status != "ACTIVE":
+            raise StrategyInvalidState("商品或商品账户关联已停用，不能重新启用")
     for key, value in values.items():
         setattr(row, key, value)
     strategy.version += 1
