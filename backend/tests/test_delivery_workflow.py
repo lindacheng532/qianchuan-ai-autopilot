@@ -55,15 +55,13 @@ def test_ai_auto_decision_can_execute_once_and_is_idempotent(db_session, account
     strategy, _ = _active_strategy(db_session, account, "AI_AUTO")
     task = _create_task(db_session, strategy)
     decision = workflow.list_decisions(db_session, task.id)[0]
-    assert decision.status == "APPROVED"
-
-    execution = workflow.execute_decision(db_session, decision.id, "test-idempotency-0001")
-    again = workflow.execute_decision(db_session, decision.id, "test-idempotency-0001")
+    assert decision.status == "EXECUTED"
+    assert task.status == "COMPLETED"
+    execution = workflow.list_executions(db_session, task.id)[0]
+    again = workflow.execute_decision(db_session, decision.id, f"auto-task-{task.id}")
     assert execution.id == again.id
     assert execution.status == "SUCCEEDED"
     assert execution.is_simulated is True
-    assert task.status == "COMPLETED"
-    assert decision.status == "EXECUTED"
 
 
 def test_assisted_decision_requires_review_and_rejection_cancels_task(db_session, account):
