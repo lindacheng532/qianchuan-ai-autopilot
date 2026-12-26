@@ -1,0 +1,27 @@
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+class AdPlan(Base):
+    __tablename__ = "ad_plan"
+    __table_args__ = (UniqueConstraint("account_id", "plan_id", name="uq_account_plan"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("advertiser_account.id"), index=True)
+    plan_id: Mapped[str] = mapped_column(String(64), index=True)
+    plan_name: Mapped[str] = mapped_column(String(200))
+    product_name: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(String(24), default="RUNNING")
+    spend: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
+    revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
+    roi: Mapped[Decimal] = mapped_column(Numeric(10, 4), default=Decimal("0"))
+    stat_window: Mapped[str] = mapped_column(String(32), default="TODAY")
+    data_updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    is_mock: Mapped[bool] = mapped_column(default=True)
+
+    account: Mapped["AdvertiserAccount"] = relationship(back_populates="plans")
