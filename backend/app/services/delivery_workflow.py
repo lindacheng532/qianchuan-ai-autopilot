@@ -48,6 +48,10 @@ def update_account_config(db: Session, account_id: int, values: dict) -> Deliver
     row = get_account_config(db, account_id)
     for key, value in values.items():
         setattr(row, key, value)
+    if row.daily_budget_limit > row.total_budget_limit:
+        raise WorkflowInvalid("账户每日预算上限不能高于账户总预算上限")
+    if row.product_budget_limit > row.total_budget_limit:
+        raise WorkflowInvalid("单商品预算上限不能高于账户总预算上限")
     db.flush()
     return row
 
