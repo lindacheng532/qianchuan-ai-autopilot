@@ -198,7 +198,16 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
     if plan.allocation_mode == "MANUAL":
         allocations = [Decimal("0.00")] * len(task_products)
     else:
-        weights = [Decimal(1) / Decimal(max(1, priority)) for _, priority in task_products]
+        if plan.allocation_mode == "AI_OPTIMIZED":
+            # Rule-based mock optimizer: favor products with stronger target ROI,
+            # while preserving the configured priority ordering.
+            weights = [
+                Decimal(str(task_product.target_roi or strategy_roi or 1))
+                / Decimal(max(1, priority))
+                for task_product, priority in task_products
+            ]
+        else:
+            weights = [Decimal(1) / Decimal(max(1, priority)) for _, priority in task_products]
         weight_total = sum(weights)
         allocations = [(total * weight / weight_total).quantize(Decimal("0.01")) for weight in weights]
         if allocations:
