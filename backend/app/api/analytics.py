@@ -118,6 +118,7 @@ def get_plan_business_analytics(
 @router.get("/snapshots")
 def get_metric_snapshots(
     account_id: int | None = None,
+    ad_plan_id: int | None = None,
     plan_id: str | None = None,
     start_at: datetime | None = None,
     end_at: datetime | None = None,
@@ -153,6 +154,11 @@ def get_metric_snapshots(
     if account_id is not None:
         query = query.where(MetricSnapshot.account_id == account_id)
         count_query = count_query.where(MetricSnapshot.account_id == account_id)
+    if ad_plan_id is not None:
+        if ad_plan_id < 1:
+            raise HTTPException(status_code=422, detail="ad_plan_id 必须大于 0")
+        query = query.where(MetricSnapshot.ad_plan_id == ad_plan_id)
+        count_query = count_query.where(MetricSnapshot.ad_plan_id == ad_plan_id)
     if plan_id:
         normalized_plan_id = plan_id.strip()
         if not normalized_plan_id:
