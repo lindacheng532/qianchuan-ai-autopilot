@@ -101,7 +101,7 @@ def test_task_budget_cannot_exceed_strategy_daily_limit(db_session, account):
 
 
 def test_manual_allocations_cannot_exceed_total_budget(db_session, account):
-    strategy, _ = _active_strategy(db_session, account, "AI_AUTO")
+    strategy, _ = _active_strategy(db_session, account, "AI_ASSISTED")
     task = workflow.create_task(db_session, {
         "strategy_id": strategy.id, "total_budget": Decimal("1000"),
         "daily_budget": Decimal("500"), "allocation_mode": "PRIORITY",
