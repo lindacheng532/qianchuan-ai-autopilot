@@ -2,7 +2,7 @@ from celery.utils.log import get_task_logger
 
 from app.celery_app import celery_app
 from app.db.session import SessionLocal
-from app.services.mock_metrics import refresh_mock_plan_metrics
+from app.services.mock_data.metrics import refresh_mock_plan_metrics
 
 logger = get_task_logger(__name__)
 
