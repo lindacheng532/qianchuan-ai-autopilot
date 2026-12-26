@@ -56,7 +56,8 @@
 
 查询参数：
 - `account_id`：内部账户 ID，可选。
-- `plan_id`：平台计划 ID，可选。
+- `ad_plan_id`：内部计划 ID，可选，优先用于避免跨账户平台计划 ID 重复。
+- `plan_id`：平台计划 ID，可选；如平台计划 ID 可能跨账户重复，需同时传 account_id。
 - `start_at`、`end_at`：ISO 8601 时间，可选；默认最近 7 天。
 - `limit`：1–10000，默认 1000。
 
