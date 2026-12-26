@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import (
     AccountProduct,
+    AdvertiserAccount,
     Product,
     ProductCost,
     ProductMetricSnapshot,
@@ -43,12 +44,24 @@ def test_product_belongs_to_store_and_can_be_promoted_by_multiple_accounts(
 ):
     store = _store(db_session)
     product = _product(db_session)
+    second_account = AdvertiserAccount(
+        account_id="mock-account-002",
+        account_name="第二测试账户",
+        platform="QIANCHUAN",
+        status="ACTIVE",
+        is_mock=True,
+    )
+    db_session.add(second_account)
+    db_session.flush()
     db_session.add(StoreProduct(store_id=store.id, product_id=product.id))
-    db_session.add(AccountProduct(account_id=account.id, product_id=product.id))
+    db_session.add_all([
+        AccountProduct(account_id=account.id, product_id=product.id),
+        AccountProduct(account_id=second_account.id, product_id=product.id),
+    ])
     db_session.commit()
 
     assert db_session.query(StoreProduct).filter_by(product_id=product.id).count() == 1
-    assert db_session.query(AccountProduct).filter_by(product_id=product.id).count() == 1
+    assert db_session.query(AccountProduct).filter_by(product_id=product.id).count() == 2
 
 
 def test_store_product_relationship_rejects_duplicate_pair(db_session):
