@@ -14,7 +14,7 @@ from app.api.plans import router as plans_router
 from app.api.rules import router as rules_router
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services.seed import seed_demo_data
+from app.services.bootstrap.seed import seed_demo_data
 
 
 @asynccontextmanager
