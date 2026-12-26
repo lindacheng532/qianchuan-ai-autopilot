@@ -30,11 +30,11 @@ watch(() => props.active, (active) => {
 </script>
 
 <template>
-  <section v-if="active" id="logs" class="content-section logs-section">
+  <section v-if="props.active" id="logs" class="content-section logs-section">
     <div class="section-heading"><div><div class="eyebrow">AUDIT TRAIL</div><h2>操作日志</h2><p>记录告警确认与关闭等人工操作；此页面只读，不会触发广告平台操作。</p></div><span class="section-count">共 {{ operationLogsTotal }} 条记录</span></div>
     <div class="filter-bar log-filter-bar">
       <el-select v-model="logAccountFilter" clearable placeholder="全部账户" class="filter-select">
-        <el-option v-for="account in accounts" :key="account.id" :label="account.account_name" :value="account.id" />
+        <el-option v-for="account in props.accounts" :key="account.id" :label="account.account_name" :value="account.id" />
       </el-select>
       <el-input v-model="logPlanFilter" clearable placeholder="计划 ID" class="log-plan-filter" @keyup.enter="applyLogFilters" />
       <el-select v-model="logOperationFilter" class="log-operation-filter">
