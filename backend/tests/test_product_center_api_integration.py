@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.db.session import get_db
 from app.main import app
+from app.models import AdvertiserAccount
 
 
 def test_product_center_end_to_end_api_workflow(db_session, monkeypatch):
@@ -48,6 +49,46 @@ def test_product_center_end_to_end_api_workflow(db_session, monkeypatch):
     assert response.status_code == 201, response.text
     product = response.json()
     product_id = product["id"]
+
+    # Link, unlink, and relink an advertiser account; the same association is reactivated.
+    account = AdvertiserAccount(
+        account_id="ACCOUNT-PRODUCT-INTEGRATION-001",
+        account_name="商品关联集成测试账户",
+        platform="QIANCHUAN",
+        status="ACTIVE",
+        is_mock=True,
+    )
+    db_session.add(account)
+    db_session.commit()
+    account_link_url = f"{base}/products/{product_id}/accounts/{account.id}"
+
+    response = client.post(account_link_url)
+    assert response.status_code == 201, response.text
+    account_link = response.json()
+    account_link_id = account_link["id"]
+    assert account_link["status"] == "ACTIVE"
+
+    response = client.post(account_link_url)
+    assert response.status_code == 409, response.text
+
+    response = client.delete(account_link_url)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "INACTIVE"
+
+    response = client.get(f"{base}/products/{product_id}/accounts")
+    assert response.status_code == 200, response.text
+    assert response.json()[0]["status"] == "INACTIVE"
+
+    response = client.post(account_link_url)
+    assert response.status_code == 201, response.text
+    relinked_account = response.json()
+    assert relinked_account["id"] == account_link_id
+    assert relinked_account["status"] == "ACTIVE"
+
+    response = client.get(f"{base}/products/{product_id}/accounts")
+    assert response.status_code == 200, response.text
+    assert len(response.json()) == 1
+    assert response.json()[0]["status"] == "ACTIVE"
 
     response = client.get(f"{base}/products")
     assert response.status_code == 200, response.text
