@@ -7,8 +7,8 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON,
-    Numeric, String, UniqueConstraint,
+    Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint,
+    Index, Integer, JSON, Numeric, String, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -88,6 +88,15 @@ class ProductCost(Base):
     __tablename__ = "product_cost"
     __table_args__ = (
         UniqueConstraint("product_id", "version", name="uq_product_cost_version"),
+        CheckConstraint("version > 0", name="ck_product_cost_version_positive"),
+        CheckConstraint(
+            "purchase_cost >= 0 AND packaging_cost >= 0 AND shipping_cost >= 0 AND other_cost >= 0",
+            name="ck_product_cost_amounts_nonnegative",
+        ),
+        CheckConstraint(
+            "platform_commission_rate >= 0 AND platform_commission_rate <= 1",
+            name="ck_product_cost_commission_rate_range",
+        ),
         CheckConstraint("effective_to IS NULL OR effective_to > effective_from", name="ck_product_cost_effective_range"),
         Index("ix_product_cost_product_effective", "product_id", "effective_from"),
     )
@@ -109,13 +118,18 @@ class ProductCost(Base):
 class ProductMetricSnapshot(Base):
     __tablename__ = "product_metric_snapshot"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["store_id", "product_id"],
+            ["store_product.store_id", "store_product.product_id"],
+            name="fk_product_metric_store_product",
+        ),
         Index("ix_product_metric_product_captured", "product_id", "captured_at"),
         Index("ix_product_metric_store_captured", "store_id", "captured_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    product_id: Mapped[int] = mapped_column(ForeignKey("product.id"), nullable=False)
-    store_id: Mapped[int] = mapped_column(ForeignKey("store.id"), nullable=False)
+    product_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    store_id: Mapped[int] = mapped_column(Integer, nullable=False)
     stat_window: Mapped[str] = mapped_column(String(32), default="TODAY")
     order_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     paid_order_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
