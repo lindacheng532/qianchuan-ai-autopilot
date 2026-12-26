@@ -27,7 +27,7 @@ type SnapshotTooltipParam = {
   axisValue?: string | number
   marker?: string
   seriesName?: string
-  value?: unknown
+  value?: number | string | Array<number | string>
 }
 
 async function loadAnalytics() {
@@ -66,7 +66,10 @@ function renderSnapshotChart() {
         const timestamp = Number(rows[0]?.axisValue)
         const matched = items.find(item => utcTimestamp(item.captured_at) === timestamp)
         const heading = new Date(timestamp).toLocaleString('zh-CN', { hour12: false })
-        const values = rows.map(row => `${row.marker}${row.seriesName}：${Number(row.value[1]).toFixed(2)}`).join('<br/>')
+        const values = rows.map(row => {
+          const pointValue = Array.isArray(row.value) ? row.value[1] : row.value
+          return `${row.marker}${row.seriesName}：${Number(pointValue).toFixed(2)}`
+        }).join('<br/>')
         const quality = matched?.quality_flags?.length ? `<br/>数据质量：${matched.quality_flags.join('、')}` : ''
         return `${heading}<br/>${values}${quality}`
       },
