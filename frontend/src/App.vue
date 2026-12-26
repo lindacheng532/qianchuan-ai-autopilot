@@ -13,7 +13,7 @@ import { getPlanAnalytics, getMetricSnapshots } from './services/api/analytics'
 import { runMonitoringOnce } from './services/api/monitoring'
 import { getAlertDiagnosis } from './services/api/diagnostics'
 import { navigationItems } from './app/navigation'
-import { money, roiText, operatorText, planScopeText, alertStatusLabel, operationLabel, logDetailText, formatTime, utcTimestamp } from './utils/formatters'
+import { money, roiText, operatorText, planScopeText, alertStatusLabel, formatTime, utcTimestamp } from './utils/formatters'
 import OperationLogsPage from './features/operation-logs/OperationLogsPage.vue'
 const apiStatus = ref('检测中')
 const loading = ref(false)
