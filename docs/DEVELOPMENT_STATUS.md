@@ -247,8 +247,10 @@
 - 已将 `schemas.py` 拆分为 `schemas/accounts.py`、`plans.py`、`rules.py`、`alerts.py`，并保留 `schemas/__init__.py` 对旧公共类名的 re-export；API 路由已改为从领域 schema 模块显式导入。
 - 已将 `models/entities.py` 拆分为账户、计划、指标快照、规则、告警和操作日志六个领域模型模块；`models/__init__.py` 统一注册全部模型，`models/entities.py` 保留兼容 re-export，确保 Alembic 可继续加载完整 metadata。
 - 新增 `test_domain_module_exports.py`，验证领域模型表注册、旧模型导入路径和旧 Schema 公共导入路径。
+- 将后端 Services 按 monitoring、diagnostics、analytics、mock_data、bootstrap 领域拆分；Celery Tasks 和 API 路由改为显式调用领域服务模块，旧服务导入入口保留兼容导出。
+- 新增 `test_domain_service_exports.py`，验证旧服务导入路径与新领域模块指向同一服务实现。
 - 上述页面抽离后，`App.vue` 从最初约 76 KB 缩减至约 3.3 KB，主要保留应用壳、导航、总览及跨模块数据加载编排。
 - 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
 - 操作日志、经营分析、异常告警、监控规则、广告计划和总览页面抽离的 CI 已通过。
-- Schemas 拆分、SQLAlchemy 模型拆分及新增导入/metadata 测试均已通过 CI（run `51916997265`）；文档同步提交后的 CI 正在运行。
+- Schemas、SQLAlchemy Models 和 Services 拆分及兼容导入测试均已通过对应 CI；本轮最新 CI 待完成。
 - CI 及用户本地 Docker 验收全部完成前不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
