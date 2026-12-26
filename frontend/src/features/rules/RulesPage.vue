@@ -1,0 +1,217 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { createRule, updateRule } from '../../services/api/rules'
+import { money, operatorText, planScopeText, roiText } from '../../utils/formatters'
+import type { Account, Plan, Rule } from '../../types/domain'
+
+const props = defineProps<{
+  rules: Rule[]
+  accounts: Account[]
+  plans: Plan[]
+  active: boolean
+}>()
+
+const emit = defineEmits<{
+  refresh: []
+}>()
+
+const dialogVisible = ref(false)
+const savingRule = ref(false)
+const editingRuleId = ref<number | null>(null)
+const ruleForm = ref({
+  name: 'ROI 止损规则',
+  interval_minutes: 10,
+  stat_window: 'TODAY',
+  min_spend: 100,
+  roi_operator: 'LT',
+  roi_threshold: 1.5,
+  action_type: 'PAUSE',
+  enabled: true,
+  auto_execute: false,
+  data_max_age_minutes: 30,
+  cooldown_minutes: 60,
+  priority: 100,
+  account_ids: [] as number[],
+  ad_plan_ids: [] as number[],
+})
+
+const availableRulePlans = computed(() => props.plans.filter(plan =>
+  ruleForm.value.account_ids.length === 0 || ruleForm.value.account_ids.includes(plan.account_id)
+))
+
+function openRuleDialog(rule?: Rule) {
+  editingRuleId.value = rule?.id ?? null
+  ruleForm.value = rule ? {
+    name: rule.name,
+    interval_minutes: rule.interval_minutes,
+    stat_window: rule.stat_window,
+    min_spend: Number(rule.min_spend),
+    roi_operator: rule.roi_operator,
+    roi_threshold: Number(rule.roi_threshold),
+    action_type: rule.action_type,
+    enabled: rule.enabled,
+    auto_execute: false,
+    data_max_age_minutes: rule.data_max_age_minutes,
+    cooldown_minutes: rule.cooldown_minutes,
+    priority: rule.priority,
+    account_ids: [...(rule.account_ids || [])],
+    ad_plan_ids: [...(rule.ad_plan_ids || [])],
+  } : {
+    name: 'ROI 止损规则',
+    interval_minutes: 10,
+    stat_window: 'TODAY',
+    min_spend: 100,
+    roi_operator: 'LT',
+    roi_threshold: 1.5,
+    action_type: 'PAUSE',
+    enabled: true,
+    auto_execute: false,
+    data_max_age_minutes: 30,
+    cooldown_minutes: 60,
+    priority: 100,
+    account_ids: [],
+    ad_plan_ids: [],
+  }
+  dialogVisible.value = true
+}
+
+function onRuleAccountsChange(ids: number[]) {
+  ruleForm.value.account_ids = ids
+  if (!ids.length) {
+    ruleForm.value.ad_plan_ids = []
+    return
+  }
+  const allowed = new Set(props.plans.filter(plan => ids.includes(plan.account_id)).map(plan => plan.id))
+  ruleForm.value.ad_plan_ids = ruleForm.value.ad_plan_ids.filter(id => allowed.has(id))
+}
+
+async function saveRule() {
+  if (!ruleForm.value.name.trim()) {
+    ElMessage.warning('请填写规则名称')
+    return
+  }
+  savingRule.value = true
+  try {
+    const payload = { ...ruleForm.value, auto_execute: false }
+    if (editingRuleId.value) {
+      await updateRule(editingRuleId.value, payload)
+      ElMessage.success('规则已更新')
+    } else {
+      await createRule(payload)
+      ElMessage.success('规则已创建')
+    }
+    dialogVisible.value = false
+    emit('refresh')
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '保存规则失败')
+  } finally {
+    savingRule.value = false
+  }
+}
+</script>
+
+<template>
+  <section v-if="props.active" id="rules" class="content-section">
+    <div class="section-heading">
+      <div>
+        <div class="eyebrow">AUTOMATION RULES</div>
+        <h2>监控规则</h2>
+        <p>按账户或计划指定监控范围，每条规则独立配置阈值和频率。</p>
+      </div>
+      <el-button type="primary" size="large" @click="openRuleDialog()">＋ 新建规则</el-button>
+    </div>
+    <div class="rule-grid">
+      <article v-for="rule in props.rules" :key="rule.id" class="rule-card">
+        <div class="rule-card-top">
+          <span class="rule-icon">⌁</span>
+          <el-tag :type="rule.enabled ? 'success' : 'info'" effect="light" round>{{ rule.enabled ? '运行中' : '已停用' }}</el-tag>
+        </div>
+        <h3>{{ rule.name }}</h3>
+        <p class="rule-scope">{{ planScopeText(rule) }}</p>
+        <div class="rule-condition">
+          <span>消耗 ≥ ¥{{ money(rule.min_spend) }}</span><b>·</b>
+          <span>ROI {{ operatorText(rule.roi_operator) }} {{ roiText(rule.roi_threshold) }}</span>
+        </div>
+        <div class="rule-meta"><span>每 {{ rule.interval_minutes }} 分钟检查</span><span>版本 v{{ rule.version }}</span></div>
+        <div class="rule-card-bottom">
+          <span class="safe-label">仅告警 · 自动执行关闭</span>
+          <el-button text type="primary" @click="openRuleDialog(rule)">编辑规则 →</el-button>
+        </div>
+      </article>
+      <div v-if="props.rules.length === 0" class="empty-panel">还没有监控规则，创建第一条规则开始盯盘。</div>
+    </div>
+  </section>
+
+  <el-dialog v-model="dialogVisible" :title="editingRuleId ? '编辑监控规则' : '创建监控规则'" width="680px" class="rule-dialog" destroy-on-close>
+    <div class="dialog-intro">定义这条规则需要关注的投放范围和触发条件。</div>
+    <el-form :model="ruleForm" label-position="top" class="rule-form">
+      <el-form-item label="规则名称">
+        <el-input v-model="ruleForm.name" maxlength="128" placeholder="例如：主账户 ROI 止损" />
+      </el-form-item>
+      <div class="form-two-col">
+        <el-form-item label="监控账户">
+          <el-select :model-value="ruleForm.account_ids" multiple clearable collapse-tags collapse-tags-tooltip placeholder="全部账户" @update:model-value="onRuleAccountsChange">
+            <el-option v-for="account in props.accounts" :key="account.id" :label="account.account_name" :value="account.id" />
+          </el-select>
+          <small v-if="ruleForm.account_ids.length">已选择 {{ ruleForm.account_ids.length }} 个账户；点击输入框中的 × 清空，将切换为全部账户。</small>
+          <small v-else class="scope-all-hint">当前范围：全部账户。选择账户可缩小监控范围。</small>
+        </el-form-item>
+        <el-form-item label="指定计划">
+          <el-select v-model="ruleForm.ad_plan_ids" multiple clearable collapse-tags collapse-tags-tooltip placeholder="不选则监控所选账户全部计划">
+            <el-option v-for="plan in availableRulePlans" :key="plan.id" :label="`${plan.plan_name}（${plan.plan_id}）`" :value="plan.id" />
+          </el-select>
+          <small>可选；留空表示所选账户下全部计划。</small>
+        </el-form-item>
+      </div>
+      <div class="form-two-col">
+        <el-form-item label="轮巡间隔">
+          <el-input-number v-model="ruleForm.interval_minutes" :min="1" :max="1440" />
+          <small>每隔多少分钟检查一次。</small>
+        </el-form-item>
+        <el-form-item label="统计周期">
+          <el-select v-model="ruleForm.stat_window"><el-option label="当天累计" value="TODAY" /></el-select>
+          <small>与平台报表统计口径保持一致。</small>
+        </el-form-item>
+      </div>
+      <div class="form-two-col">
+        <el-form-item label="最低消耗（元）"><el-input-number v-model="ruleForm.min_spend" :min="0" :precision="2" :step="10" /></el-form-item>
+        <el-form-item label="ROI 判断条件">
+          <div class="inline-number">
+            <el-select v-model="ruleForm.roi_operator">
+              <el-option label="小于" value="LT" /><el-option label="小于等于" value="LTE" /><el-option label="大于" value="GT" /><el-option label="大于等于" value="GTE" />
+            </el-select>
+            <el-input-number v-model="ruleForm.roi_threshold" :min="0" :precision="2" :step="0.1" />
+          </div>
+        </el-form-item>
+      </div>
+      <div class="form-two-col">
+        <el-form-item label="数据最大时效（分钟）">
+          <el-input-number v-model="ruleForm.data_max_age_minutes" :min="1" :max="1440" />
+          <small>超过时效只生成数据异常告警。</small>
+        </el-form-item>
+        <el-form-item label="告警冷却（分钟）">
+          <el-input-number v-model="ruleForm.cooldown_minutes" :min="0" :max="10080" />
+          <small>用于后续告警频率控制。</small>
+        </el-form-item>
+      </div>
+      <div class="form-two-col">
+        <el-form-item label="优先级">
+          <el-input-number v-model="ruleForm.priority" :min="1" :max="10000" />
+          <small>数值越小，优先级越高。</small>
+        </el-form-item>
+        <el-form-item label="规则状态">
+          <el-switch v-model="ruleForm.enabled" inline-prompt active-text="启用" inactive-text="停用" />
+        </el-form-item>
+      </div>
+      <div class="safety-callout">
+        <span class="safety-icon">✓</span>
+        <div><strong>安全保护已开启</strong><p>当前规则只生成告警，不会暂停、修改或恢复任何广告计划。自动执行暂不可用。</p></div>
+      </div>
+    </el-form>
+    <template #footer>
+      <el-button @click="dialogVisible = false">取消</el-button>
+      <el-button type="primary" :loading="savingRule" @click="saveRule">保存规则</el-button>
+    </template>
+  </el-dialog>
+</template>
