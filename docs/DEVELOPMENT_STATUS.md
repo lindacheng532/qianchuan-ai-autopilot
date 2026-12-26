@@ -250,5 +250,5 @@
 - 上述页面抽离后，`App.vue` 从最初约 76 KB 缩减至约 3.3 KB，主要保留应用壳、导航、总览及跨模块数据加载编排。
 - 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
 - 操作日志、经营分析、异常告警、监控规则、广告计划和总览页面抽离的 CI 已通过。
-- Schemas 拆分及兼容导入测试已通过 CI；SQLAlchemy 模型拆分和新增导入/metadata 测试已提交，最新 CI 待完成。
+- Schemas 拆分、SQLAlchemy 模型拆分及新增导入/metadata 测试均已通过 CI（run `51916997265`）；文档同步提交后的 CI 正在运行。
 - CI 及用户本地 Docker 验收全部完成前不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
