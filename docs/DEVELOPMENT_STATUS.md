@@ -230,3 +230,14 @@
 - 保持快照数据质量阈值 30 分钟不变；不清理或覆盖历史快照。
 - 不接入真实千川 API，不执行计划暂停/恢复、预算或出价修改；`auto_execute=false` 保持不变。
 - 本项代码已提交，等待 GitHub Actions 和用户本地部署验证。
+
+## 代码模块化重构（进行中，2026-12-26）
+
+- 新增 `docs/CODE_ARCHITECTURE.md`，明确前后端目标目录、依赖方向、重构阶段和兼容性验收标准。
+- 前端已将共享领域类型迁移到 `src/types/domain.ts`，全局样式迁移到 `src/styles/app.css`。
+- 新增统一 Axios 客户端 `src/services/http.ts`，并按账户、计划、告警、规则、经营分析、操作日志、监控、诊断拆分 API service。
+- `App.vue` 的 API 调用已改为通过领域 API service 发起，接口路径和请求参数保持不变。
+- 将页面导航元数据迁移到 `src/app/navigation.ts`，将金额/ROI/状态/时间等纯格式化函数迁移到 `src/utils/formatters.ts`。
+- 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
+- 下一步拆分页面组件与业务 composables，随后整理后端 schemas 和模型边界。
+- CI 及用户本地 Docker 验收尚未完成，不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。
