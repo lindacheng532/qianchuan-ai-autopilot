@@ -11,3 +11,27 @@ export type AnalyticsData = { stat_window: string; freshness_threshold_minutes: 
 export type MetricSnapshot = { id: number; account_id: number; account_name: string; ad_plan_id: number; plan_id: string; plan_name: string; stat_window: string; spend: string; revenue: string; roi: string; source_updated_at: string | null; captured_at: string; capture_bucket: string; quality_status: string; quality_flags: string[]; is_mock: boolean }
 export type MetricSnapshotData = { items: MetricSnapshot[]; total: number; limit: number; start_at: string; end_at: string; read_only: boolean; metric_semantics: string }
 export type Diagnosis = { alert_id: number; alert_status: string; account_name: string | null; plan_id: string; plan_name: string | null; diagnosis_type: string; summary: string; evidence: { label: string; value: string | number }[]; recommendations: string[]; limitations: string[]; generated_at: string; mode: string }
+
+export interface MockPlanUpdate {
+  spend: number
+  roi: number
+  data_age_minutes: number
+  status: 'RUNNING' | 'PAUSED'
+}
+
+export interface RulePayload {
+  name: string
+  interval_minutes: number
+  stat_window: string
+  min_spend: number
+  roi_operator: string
+  roi_threshold: number
+  action_type: string
+  enabled: boolean
+  auto_execute: false
+  data_max_age_minutes: number
+  cooldown_minutes: number
+  priority: number
+  account_ids: number[]
+  ad_plan_ids: number[]
+}
