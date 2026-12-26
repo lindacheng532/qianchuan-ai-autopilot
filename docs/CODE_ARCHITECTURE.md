@@ -22,16 +22,12 @@ frontend/src/
 │   ├── common/                 # Shared loading, empty state, status tags
 │   └── charts/                 # Reusable chart wrappers
 ├── features/
-│   ├── overview/
-│   │   ├── pages/
-│   │   ├── components/
-│   │   └── composables/
-│   ├── accounts/
-│   ├── plans/
-│   ├── alerts/
-│   ├── rules/
-│   ├── analytics/
-│   └── operation-logs/
+│   ├── overview/               # OverviewPage.vue
+│   ├── plans/                  # PlansPage.vue and Mock data editor
+│   ├── alerts/                 # Alert center and read-only diagnosis
+│   ├── rules/                  # Rule list and editor
+│   ├── analytics/              # AnalyticsPage.vue and snapshot trends
+│   └── operation-logs/         # Read-only operation log page
 ├── services/
 │   ├── http.ts                 # Shared Axios instance and defaults
 │   └── api/                    # API functions grouped by domain
@@ -61,7 +57,7 @@ backend/app/
 │   ├── rules.py
 │   ├── alerts.py
 │   ├── diagnostics.py
-│   ├── analytics.py
+│   ├── metric_snapshots.py
 │   ├── operation_logs.py
 │   └── health.py
 ├── schemas/
@@ -75,7 +71,7 @@ backend/app/
 │   ├── plans.py
 │   ├── rules.py
 │   ├── alerts.py
-│   ├── analytics.py
+│   ├── metric_snapshots.py
 │   └── operation_logs.py
 ├── services/
 │   ├── monitoring/
@@ -143,9 +139,9 @@ Each feature gets its own page/components/composables and API module where appro
 
 ### Phase C — Backend contract organization
 
-- Split `schemas.py` by domain.
-- Keep compatibility re-exports temporarily if imports require a staged migration.
-- Split SQLAlchemy entities by domain only after import paths and Alembic metadata loading are mapped.
+- Split `schemas.py` into domain modules and preserve the `app.schemas` public import facade.
+- Split SQLAlchemy entities by domain and preserve `app.models` plus `app.models.entities` compatibility exports.
+- Verify every model remains registered in `Base.metadata` for Alembic.
 - Keep API routes and service behavior unchanged.
 
 ### Phase D — Backend service boundaries
