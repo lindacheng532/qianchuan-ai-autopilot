@@ -230,3 +230,32 @@
 - 保持快照数据质量阈值 30 分钟不变；不清理或覆盖历史快照。
 - 不接入真实千川 API，不执行计划暂停/恢复、预算或出价修改；`auto_execute=false` 保持不变。
 - 本项代码已提交，等待 GitHub Actions 和用户本地部署验证。
+
+## 代码模块化重构（进行中，2026-12-26）
+
+- 新增 `docs/CODE_ARCHITECTURE.md`，明确前后端目标目录、依赖方向、重构阶段和兼容性验收标准。
+- 前端已将共享领域类型迁移到 `src/types/domain.ts`，全局样式迁移到 `src/styles/app.css`。
+- 新增统一 Axios 客户端 `src/services/http.ts`，并按账户、计划、告警、规则、经营分析、操作日志、监控、诊断拆分 API service。
+- `App.vue` 的 API 调用已改为通过领域 API service 发起，接口路径和请求参数保持不变。
+- 将页面导航元数据迁移到 `src/app/navigation.ts`，将金额/ROI/状态/时间等纯格式化函数迁移到 `src/utils/formatters.ts`。
+- 已将操作日志页面迁移至 `features/operation-logs/OperationLogsPage.vue`，并将查询、筛选、分页和重置状态封装到 `useOperationLogs.ts`。
+- 已将经营分析与历史趋势页面迁移至 `features/analytics/AnalyticsPage.vue`，将 ECharts 初始化、销毁、窗口 resize、快照查询和分析筛选状态收敛到该功能模块。
+- 已将异常告警页面及告警详情诊断弹窗迁移至 `features/alerts/AlertCenterPage.vue`，将告警筛选、分页、选择、批量确认/关闭、单条状态更新和只读诊断逻辑收敛到该功能模块；通过 `refresh` 事件让应用壳刷新仪表盘数据。
+- 已将监控规则列表与规则编辑弹窗迁移至 `features/rules/RulesPage.vue`，将规则表单、账户/计划范围联动、创建和更新逻辑收敛到该功能模块；保存后通过 `refresh` 事件通知应用壳重新加载规则。
+- 已将广告计划列表、账户/状态筛选和 Mock 测试数据弹窗迁移至 `features/plans/PlansPage.vue`；Mock 数据修改仍先校验账户为 Mock 账户，保存后通过 `refresh` 事件通知应用壳重新加载数据。
+- 已将总览 KPI、立即检查操作和总览页页脚迁移至 `features/overview/OverviewPage.vue`；立即检查仍只调用现有监控 API，完成后通过 `refresh` 事件刷新应用数据。
+- 已将 `schemas.py` 拆分为 `schemas/accounts.py`、`plans.py`、`rules.py`、`alerts.py`，并保留 `schemas/__init__.py` 对旧公共类名的 re-export；API 路由已改为从领域 schema 模块显式导入。
+- 已将 `models/entities.py` 拆分为账户、计划、指标快照、规则、告警和操作日志六个领域模型模块；`models/__init__.py` 统一注册全部模型，`models/entities.py` 保留兼容 re-export，确保 Alembic 可继续加载完整 metadata。
+- 新增 `test_domain_module_exports.py`，验证领域模型表注册、旧模型导入路径和旧 Schema 公共导入路径。
+- 将后端 Services 按 monitoring、diagnostics、analytics、mock_data、bootstrap 领域拆分；Celery Tasks 和 API 路由改为显式调用领域服务模块，旧服务导入入口保留兼容导出。
+- 前端 API Service 已补充 `MockPlanUpdate`、`RulePayload` 等明确请求类型，移除计划/规则 API 的宽泛 `Record<string, unknown>` 入参。
+- 新增统一 `utils/errors.ts`，将页面和 Composable 中的 Axios 错误读取改为 `unknown` + 类型收窄；移除可避免的 `any` 注解，并为告警表格实例补充结构化类型。
+- 新增 `docs/CODE_STYLE.md`，明确前后端文件命名、模块职责、依赖方向、TypeScript 类型规则和测试命令；同步更新架构文档。
+- 前端仍使用现有 `vue-tsc --noEmit` + Vite production build 作为质量门禁；暂不盲目新增 ESLint/Ruff 依赖，避免在未审计存量代码前引入大范围格式噪音。
+- 新增 `test_domain_service_exports.py`，验证旧服务导入路径与新领域模块指向同一服务实现。
+- 上述页面抽离后，`App.vue` 从最初约 76 KB 缩减至约 3.3 KB，主要保留应用壳、导航、总览及跨模块数据加载编排。
+- 当前重构仅在 `refactor/modular-architecture` 分支进行，通过 PR #1 接入 CI；不直接修改 main。
+- 操作日志、经营分析、异常告警、监控规则、广告计划和总览页面抽离的 CI 已通过。
+- Schemas、SQLAlchemy Models 和 Services 拆分及兼容导入测试均已通过对应 CI；本轮最新 CI 待完成。
+- 前端 API 类型与错误处理规范化及代码风格文档已提交；GitHub Actions run `51917871874` 后端测试与前端 TypeScript 检查/Vite 构建均通过。
+- CI 及用户本地 Docker 验收全部完成前不合并到 main；现有功能、数据库结构、定时任务及 `auto_execute=false` 安全约束必须保持不变。

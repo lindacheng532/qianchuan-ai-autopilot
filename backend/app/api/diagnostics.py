@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.services.diagnostics import diagnose_alert
+from app.services.diagnostics.alert_diagnosis import diagnose_alert
 
 router = APIRouter(prefix="/diagnostics", tags=["diagnostics"])
 

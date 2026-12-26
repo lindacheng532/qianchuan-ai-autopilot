@@ -8,7 +8,7 @@ from app.celery_app import celery_app
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models import MonitorRule
-from app.services.rule_engine import evaluate_enabled_rules
+from app.services.monitoring.rule_engine import evaluate_enabled_rules
 
 logger = get_task_logger(__name__)
 

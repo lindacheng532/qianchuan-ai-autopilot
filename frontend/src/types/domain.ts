@@ -1,0 +1,37 @@
+// Shared frontend domain and API response types.
+
+export type Account = { id: number; account_id: string; account_name: string; status: string; is_mock: boolean }
+export type Plan = { id: number; account_id: number; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string }
+export type Alert = { id: number; account_id: number; plan_id: string; rule_id: number | null; level: string; title: string; message: string; status: string; created_at: string }
+export type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number; account_ids: number[] | null; ad_plan_ids: number[] | null }
+export type OperationLog = { id: number; account_id: number; account_name: string; plan_id: string; operation: string; result: string; detail: Record<string, unknown>; created_at: string }
+export type AnalyticsPlan = { id: number; account_id: number; account_name: string; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string; data_age_minutes: number; data_freshness: string }
+export type AnalyticsAccount = { account_id: number; account_name: string; plan_count: number; running_plan_count: number; total_spend: string; total_revenue: string; overall_roi: string | null }
+export type AnalyticsData = { stat_window: string; freshness_threshold_minutes: number; summary: { account_count: number; plan_count: number; running_plan_count: number; total_spend: string; total_revenue: string; overall_roi: string | null }; accounts: AnalyticsAccount[]; plans: AnalyticsPlan[]; read_only: boolean }
+export type MetricSnapshot = { id: number; account_id: number; account_name: string; ad_plan_id: number; plan_id: string; plan_name: string; stat_window: string; spend: string; revenue: string; roi: string; source_updated_at: string | null; captured_at: string; capture_bucket: string; quality_status: string; quality_flags: string[]; is_mock: boolean }
+export type MetricSnapshotData = { items: MetricSnapshot[]; total: number; limit: number; start_at: string; end_at: string; read_only: boolean; metric_semantics: string }
+export type Diagnosis = { alert_id: number; alert_status: string; account_name: string | null; plan_id: string; plan_name: string | null; diagnosis_type: string; summary: string; evidence: { label: string; value: string | number }[]; recommendations: string[]; limitations: string[]; generated_at: string; mode: string }
+
+export interface MockPlanUpdate {
+  spend: number
+  roi: number
+  data_age_minutes: number
+  status: 'RUNNING' | 'PAUSED'
+}
+
+export interface RulePayload {
+  name: string
+  interval_minutes: number
+  stat_window: string
+  min_spend: number
+  roi_operator: string
+  roi_threshold: number
+  action_type: string
+  enabled: boolean
+  auto_execute: false
+  data_max_age_minutes: number
+  cooldown_minutes: number
+  priority: number
+  account_ids: number[]
+  ad_plan_ids: number[]
+}

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models import AdPlan, AdvertiserAccount, MonitorRule
-from app.schemas import RuleCreate, RuleOut, RuleUpdate
+from app.schemas.rules import RuleCreate, RuleOut, RuleUpdate
 
 router = APIRouter(prefix="/rules", tags=["rules"])
 

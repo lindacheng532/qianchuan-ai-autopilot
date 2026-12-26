@@ -1,0 +1,200 @@
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import * as echarts from 'echarts'
+import { ElMessage } from 'element-plus'
+import { getPlanAnalytics, getMetricSnapshots } from '../../services/api/analytics'
+import { formatTime, money, roiText, utcTimestamp } from '../../utils/formatters'
+import type { Account, AnalyticsData, MetricSnapshotData } from '../../types/domain'
+import { getErrorMessage } from '../../utils/errors'
+
+const props = defineProps<{
+  accounts: Account[]
+  active: boolean
+}>()
+
+const analyticsLoading = ref(false)
+const analyticsData = ref<AnalyticsData | null>(null)
+const analyticsAccountFilter = ref<number | null>(null)
+const analyticsStatusFilter = ref('ALL')
+const snapshotLoading = ref(false)
+const snapshotData = ref<MetricSnapshotData | null>(null)
+const snapshotPlanFilter = ref<number | null>(null)
+const snapshotRange = ref('7d')
+const snapshotChartRef = ref<HTMLDivElement | null>(null)
+let snapshotChart: echarts.ECharts | null = null
+
+type SnapshotTooltipParam = {
+  axisValue?: string | number
+  marker?: string
+  seriesName?: string
+  value?: number | string | Array<number | string>
+}
+
+async function loadAnalytics() {
+  analyticsLoading.value = true
+  try {
+    analyticsData.value = await getPlanAnalytics({
+      account_id: analyticsAccountFilter.value ?? undefined,
+      status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value,
+    })
+    const availablePlans = analyticsData.value?.plans || []
+    if (!availablePlans.some(plan => plan.id === snapshotPlanFilter.value)) {
+      snapshotPlanFilter.value = availablePlans[0]?.id ?? null
+    }
+    await loadSnapshotTrend()
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '读取经营分析失败'))
+  } finally {
+    analyticsLoading.value = false
+  }
+}
+
+function renderSnapshotChart() {
+  if (!snapshotChartRef.value) return
+  const items = snapshotData.value?.items || []
+  if (!items.length) { snapshotChart?.clear(); return }
+  if (!snapshotChart) snapshotChart = echarts.init(snapshotChartRef.value)
+  const warningPoints = items.filter(item => item.quality_status !== 'OK')
+  snapshotChart.setOption({
+    animation: false,
+    color: ['#3478f6', '#20a477', '#e39a36'],
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross' },
+      formatter: (params: unknown) => {
+        const rows = (Array.isArray(params) ? params : [params]) as SnapshotTooltipParam[]
+        const timestamp = Number(rows[0]?.axisValue)
+        const matched = items.find(item => utcTimestamp(item.captured_at) === timestamp)
+        const heading = new Date(timestamp).toLocaleString('zh-CN', { hour12: false })
+        const values = rows.map(row => {
+          const pointValue = Array.isArray(row.value) ? row.value[1] : row.value
+          return `${row.marker}${row.seriesName}：${Number(pointValue).toFixed(2)}`
+        }).join('<br/>')
+        const quality = matched?.quality_flags?.length ? `<br/>数据质量：${matched.quality_flags.join('、')}` : ''
+        return `${heading}<br/>${values}${quality}`
+      },
+    },
+    legend: { top: 8, right: 12, textStyle: { color: '#737780', fontSize: 11 } },
+    grid: { left: 62, right: 62, top: 48, bottom: 42 },
+    xAxis: { type: 'time', axisLabel: { color: '#858b96' }, axisLine: { lineStyle: { color: '#e6e9ef' } } },
+    yAxis: [
+      { type: 'value', name: '金额（元）', axisLabel: { color: '#858b96' }, splitLine: { lineStyle: { color: '#edf0f4' } } },
+      { type: 'value', name: 'ROI', position: 'right', axisLabel: { color: '#858b96' }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: '消耗', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 0, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.spend)]), markPoint: { symbolSize: 42, label: { formatter: '异常' }, itemStyle: { color: '#df6b58' }, data: warningPoints.map(item => ({ coord: [utcTimestamp(item.captured_at), Number(item.spend)], name: item.quality_flags.join(',') })) } },
+      { name: '成交金额', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 0, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.revenue)]) },
+      { name: 'ROI', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 1, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.roi)]) },
+    ],
+  }, true)
+}
+
+async function loadSnapshotTrend() {
+  if (!snapshotPlanFilter.value) {
+    snapshotData.value = null
+    await nextTick()
+    renderSnapshotChart()
+    return
+  }
+  snapshotLoading.value = true
+  try {
+    const endAt = new Date()
+    const days = snapshotRange.value === '24h' ? 1 : snapshotRange.value === '30d' ? 30 : 7
+    const startAt = new Date(endAt.getTime() - days * 24 * 60 * 60 * 1000)
+    snapshotData.value = await getMetricSnapshots({
+      account_id: analyticsAccountFilter.value ?? undefined,
+      ad_plan_id: snapshotPlanFilter.value,
+      start_at: startAt.toISOString(),
+      end_at: endAt.toISOString(),
+      limit: 2000,
+    })
+    await nextTick()
+    renderSnapshotChart()
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '读取历史趋势失败'))
+  } finally {
+    snapshotLoading.value = false
+  }
+}
+
+function disposeChart() {
+  snapshotChart?.dispose()
+  snapshotChart = null
+}
+
+function resizeChart() {
+  snapshotChart?.resize()
+}
+
+watch(() => props.active, (active) => {
+  if (active) void loadAnalytics()
+  else disposeChart()
+}, { immediate: true })
+
+onMounted(() => window.addEventListener('resize', resizeChart))
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', resizeChart)
+  disposeChart()
+})
+</script>
+
+<template>
+  <section v-if="props.active" id="analytics" class="content-section analytics-section">
+    <div class="section-heading"><div><div class="eyebrow">BUSINESS PERFORMANCE</div><h2>计划经营分析</h2><p>按当前统计窗口汇总账户与计划表现，并查看历史指标快照趋势；仅分析，不修改投放数据。</p></div><el-button :loading="analyticsLoading" @click="loadAnalytics">刷新分析</el-button></div>
+    <div class="filter-bar">
+      <el-select v-model="analyticsAccountFilter" clearable placeholder="全部账户" class="filter-select">
+        <el-option v-for="account in props.accounts" :key="account.id" :label="account.account_name" :value="account.id" />
+      </el-select>
+      <el-segmented v-model="analyticsStatusFilter" :options="[{label:'全部状态',value:'ALL'},{label:'投放中',value:'RUNNING'},{label:'已暂停',value:'PAUSED'}]" />
+      <el-button type="primary" @click="loadAnalytics">应用筛选</el-button>
+    </div>
+    <div v-loading="analyticsLoading" class="analytics-overview">
+      <template v-if="analyticsData">
+        <div class="analytics-kpis">
+          <article><span>账户数</span><strong>{{ analyticsData.summary.account_count }}</strong></article>
+          <article><span>计划数</span><strong>{{ analyticsData.summary.plan_count }}</strong></article>
+          <article><span>投放中</span><strong>{{ analyticsData.summary.running_plan_count }}</strong></article>
+          <article><span>总消耗</span><strong>¥{{ money(analyticsData.summary.total_spend) }}</strong></article>
+          <article><span>总成交金额</span><strong>¥{{ money(analyticsData.summary.total_revenue) }}</strong></article>
+          <article><span>整体 ROI</span><strong>{{ analyticsData.summary.overall_roi == null ? '—' : roiText(analyticsData.summary.overall_roi) }}</strong></article>
+        </div>
+        <div class="analytics-note">统计口径：当前存储统计窗口 · 数据新鲜度标记阈值 {{ analyticsData.freshness_threshold_minutes }} 分钟 · 整体 ROI = 总成交金额 ÷ 总消耗。过期数据会单独标记。</div>
+        <div class="analytics-subheading"><h3>账户汇总</h3><span>{{ analyticsData.accounts.length }} 个账户</span></div>
+        <div class="analytics-account-grid">
+          <article v-for="account in analyticsData.accounts" :key="account.account_id" class="analytics-account-card">
+            <div><strong>{{ account.account_name }}</strong><span>{{ account.plan_count }} 个计划 · {{ account.running_plan_count }} 个投放中</span></div>
+            <div class="analytics-account-metrics"><span>消耗 <b>¥{{ money(account.total_spend) }}</b></span><span>成交 <b>¥{{ money(account.total_revenue) }}</b></span><span>ROI <b>{{ account.overall_roi == null ? '—' : roiText(account.overall_roi) }}</b></span></div>
+          </article>
+          <div v-if="!analyticsData.accounts.length" class="empty-panel">当前筛选下没有经营数据。</div>
+        </div>
+        <div class="analytics-subheading"><h3>计划明细</h3><span>{{ analyticsData.plans.length }} 条</span></div>
+        <div class="table-card">
+          <el-table class="data-table" :fit="true" height="520" :data="analyticsData.plans" stripe empty-text="暂无计划数据">
+            <el-table-column label="计划" min-width="210"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
+            <el-table-column prop="account_name" label="账户" min-width="125" />
+            <el-table-column label="状态" width="95"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
+            <el-table-column label="消耗" width="110" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
+            <el-table-column label="成交金额" width="115" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
+            <el-table-column label="ROI" width="85" align="right"><template #default="scope">{{ roiText(scope.row.roi) }}</template></el-table-column>
+            <el-table-column label="数据时效" width="115"><template #default="scope"><el-tag :type="scope.row.data_freshness === 'FRESH' ? 'success' : 'warning'" effect="light" round>{{ scope.row.data_freshness === 'FRESH' ? '新鲜' : '已过期' }} · {{ scope.row.data_age_minutes }} 分钟</el-tag></template></el-table-column>
+            <el-table-column label="更新时间" min-width="155"><template #default="scope">{{ formatTime(scope.row.data_updated_at) }}</template></el-table-column>
+          </el-table>
+        </div>
+        <div class="analytics-subheading snapshot-heading"><h3>历史趋势</h3><span>每 30 分钟采集一次 · 仅展示原始观测值</span></div>
+        <div class="snapshot-toolbar">
+          <el-select v-model="snapshotPlanFilter" placeholder="选择广告计划" class="filter-select">
+            <el-option v-for="plan in analyticsData.plans" :key="plan.id" :label="plan.plan_name + '（' + plan.plan_id + '）'" :value="plan.id" />
+          </el-select>
+          <el-segmented v-model="snapshotRange" :options="[{label:'近 24 小时',value:'24h'},{label:'近 7 天',value:'7d'},{label:'近 30 天',value:'30d'}]" />
+          <el-button type="primary" :loading="snapshotLoading" @click="loadSnapshotTrend">查询趋势</el-button>
+        </div>
+        <div v-loading="snapshotLoading" class="snapshot-chart-card">
+          <div ref="snapshotChartRef" class="snapshot-chart" v-show="!!snapshotData?.items.length"></div>
+          <div v-if="!snapshotData?.items.length" class="empty-panel">暂无历史快照。定时采集任务每 30 分钟运行一次，首次采集后趋势图才会出现数据。</div>
+        </div>
+        <div class="analytics-note">口径说明：消耗、成交金额和 ROI 展示各采集时点的统计窗口累计值，不代表所选时间段的新增量。统计窗口变化、累计值回落、源数据过期或时间倒退会标记为质量异常，不据此计算负向增量。当前数据为 Mock。</div>
+      </template>
+      <div v-else class="empty-panel">点击“刷新分析”读取当前经营数据。</div>
+    </div>
+  </section>
+</template>

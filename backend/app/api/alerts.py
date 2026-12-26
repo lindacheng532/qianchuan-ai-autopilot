@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models import AlertEvent, OperationLog
-from app.schemas import AlertBatchUpdate
+from app.schemas.alerts import AlertBatchUpdate
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
