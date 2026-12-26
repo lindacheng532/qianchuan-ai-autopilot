@@ -64,30 +64,18 @@ onMounted(() => {
     <main v-loading="loading" class="main-content">
       <OverviewPage :accounts="accounts" :plans="plans" :alerts="alerts" :rules="rules" :active="activeSection === 'overview'" @refresh="loadDashboard(true)" />
 
-
-
       <AnalyticsPage :accounts="accounts" :active="activeSection === 'analytics'" />
-
 
       <PlansPage :accounts="accounts" :plans="plans" :active="activeSection === 'plans'" @refresh="loadDashboard(true)" />
 
-
-
       <RulesPage :rules="rules" :accounts="accounts" :plans="plans" :active="activeSection === 'rules'" @refresh="loadDashboard(true)" />
-
-
 
       <AlertCenterPage :alerts="alerts" :accounts="accounts" :active="activeSection === 'alerts'" @refresh="loadDashboard(true)" />
 
       <OperationLogsPage :accounts="accounts" :active="activeSection === 'logs'" />
-     <footer v-if="activeSection === 'overview'" class="footer"><span>千川 AutoPilot</span><span>安全优先 · 当前仅使用本地 Mock 数据</span></footer>
     </main>
-
-
 
   </div>
 
-
 </template>
-
 
