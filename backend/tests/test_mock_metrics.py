@@ -1,0 +1,94 @@
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from app.models import AdPlan
+from app.services.mock_metrics import refresh_mock_plan_metrics
+
+
+def test_refresh_advances_only_running_mock_plan_metrics(db_session, plan, account):
+    now = datetime(2026, 12, 26, 10, 0, 0)
+    plan.data_updated_at = now - timedelta(minutes=11)
+
+    paused = AdPlan(
+        account_id=account.id,
+        plan_id="PLAN-PAUSED-MOCK",
+        plan_name="暂停中的 Mock 计划",
+        status="PAUSED",
+        spend=Decimal("50.00"),
+        revenue=Decimal("80.00"),
+        roi=Decimal("1.6000"),
+        stat_window="TODAY",
+        data_updated_at=now - timedelta(minutes=11),
+        is_mock=True,
+    )
+    non_mock = AdPlan(
+        account_id=account.id,
+        plan_id="PLAN-REAL",
+        plan_name="非 Mock 计划",
+        status="RUNNING",
+        spend=Decimal("300.00"),
+        revenue=Decimal("450.00"),
+        roi=Decimal("1.5000"),
+        stat_window="TODAY",
+        data_updated_at=now - timedelta(hours=2),
+        is_mock=False,
+    )
+    db_session.add_all([paused, non_mock])
+    db_session.flush()
+
+    result = refresh_mock_plan_metrics(db_session, refreshed_at=now)
+
+    db_session.refresh(plan)
+    db_session.refresh(paused)
+    db_session.refresh(non_mock)
+
+    assert result == {
+        "mock_plans_seen": 2,
+        "plans_refreshed": 2,
+        "running_plans_advanced": 1,
+        "recent_plans_skipped": 0,
+    }
+    assert plan.spend == Decimal("201.00")
+    assert plan.revenue == Decimal("201.50")
+    assert plan.roi == Decimal("1.0025")
+    assert plan.data_updated_at == now
+
+    assert paused.spend == Decimal("50.00")
+    assert paused.revenue == Decimal("80.00")
+    assert paused.roi == Decimal("1.6000")
+    assert paused.data_updated_at == now
+
+    assert non_mock.spend == Decimal("300.00")
+    assert non_mock.data_updated_at == now - timedelta(hours=2)
+
+
+def test_refresh_is_idempotent_within_ten_minute_interval(db_session, plan):
+    now = datetime(2026, 12, 26, 10, 0, 0)
+    plan.data_updated_at = now - timedelta(minutes=11)
+    original_spend = plan.spend
+    original_revenue = plan.revenue
+
+    first = refresh_mock_plan_metrics(db_session, refreshed_at=now)
+    second = refresh_mock_plan_metrics(db_session, refreshed_at=now + timedelta(minutes=1))
+
+    db_session.refresh(plan)
+    assert first["plans_refreshed"] == 1
+    assert second["plans_refreshed"] == 0
+    assert second["recent_plans_skipped"] == 1
+    assert plan.spend == original_spend + Decimal("1.00")
+    assert plan.revenue == original_revenue + Decimal("1.50")
+    assert plan.data_updated_at == now
+
+
+def test_refresh_skips_recent_mock_source_data(db_session, plan):
+    now = datetime(2026, 12, 26, 10, 0, 0)
+    plan.data_updated_at = now - timedelta(minutes=5)
+    original_spend = plan.spend
+
+    result = refresh_mock_plan_metrics(db_session, refreshed_at=now)
+
+    db_session.refresh(plan)
+    assert result["plans_refreshed"] == 0
+    assert result["recent_plans_skipped"] == 1
+    assert plan.spend == original_spend
+    assert plan.data_updated_at == now - timedelta(minutes=5)
