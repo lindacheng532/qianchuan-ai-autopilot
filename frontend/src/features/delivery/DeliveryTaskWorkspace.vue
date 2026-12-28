@@ -273,7 +273,7 @@ watch(() => props.strategies, rows => {
           <button class="task-list-select" type="button" @click="selectedTaskId = task.id; loadTaskDetails(task.id)">
             <strong>{{ task.task_no }}</strong><span>{{ task.decision_mode }} · {{ task.status }}</span>
           </button>
-          <el-button class="task-delete-button" link type="danger" size="small" @click.stop="deleteTask(task)">删除</el-button>
+          <el-button class="task-delete-button" link type="danger" size="small" :disabled="!['DRAFT', 'PENDING', 'CANCELLED'].includes(task.status)" :title="['DRAFT', 'PENDING', 'CANCELLED'].includes(task.status) ? '删除任务' : '已开始执行或已完成的任务不可删除'" @click.stop="deleteTask(task)">删除</el-button>
         </div>
         <el-empty v-if="!tasks.length" description="暂无投放任务" :image-size="65" />
       </div>
