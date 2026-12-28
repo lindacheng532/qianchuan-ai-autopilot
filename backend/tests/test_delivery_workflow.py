@@ -4,7 +4,7 @@ from app.core.time import utc_now
 
 import pytest
 
-from app.models import AccountProduct, Product, ProductCost
+from app.models import AccountProduct, AdPlan, Product, ProductCost
 from app.models.delivery import (
     DeliveryBudgetAllocation, DeliveryBudgetPlan, DeliveryDecision,
     DeliveryExecutionRecord, DeliveryStrategy, DeliveryStrategyProduct,
@@ -77,7 +77,7 @@ def test_ai_auto_decision_can_execute_once_and_is_idempotent(db_session, account
     again = workflow.execute_decision(db_session, decision.id, f"auto-task-{task.id}")
     assert execution.id == again.id
     assert execution.status == "SUCCEEDED"
-    assert execution.is_simulated is True
+    assert execution.is_simulated is True\n    generated = db_session.query(AdPlan).filter_by(delivery_execution_id=execution.id).all()\n    assert len(generated) == 1\n    assert generated[0].product_id is not None\n    assert generated[0].daily_budget == Decimal("500.00")\n    assert generated[0].is_mock is True\n    assert generated[0].status == "RUNNING"\n    assert generated[0].plan_id.startswith("MOCK-")\n    assert len(execution.result_snapshot["generated_plans"]) == 1
 
 
 def test_assisted_decision_requires_review_and_rejection_cancels_task(db_session, account):
