@@ -99,6 +99,24 @@ async function loadTaskDetails(id: number) {
   taskProducts.value = taskProductResult.data
 }
 
+async function deleteTask(task: Task) {
+  try {
+    await ElMessageBox.confirm(
+      `确定删除任务「${task.task_no}」及其预算、决策和商品快照吗？此操作不可恢复。已有执行记录的任务不允许删除。`,
+      '删除投放任务',
+      { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'warning' },
+    )
+    await http.delete(`/api/v1/delivery/tasks/${task.id}`)
+    ElMessage.success('投放任务已删除')
+    if (selectedTaskId.value === task.id) selectedTaskId.value = null
+    await loadTasks()
+  } catch (error: unknown) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(getErrorMessage(error, '删除投放任务失败'))
+    }
+  }
+}
+
 function taskProductName(taskProductId: number) {
   return taskProducts.value.find(item => item.id === taskProductId)?.product_name_snapshot || `任务商品 #${taskProductId}`
 }
@@ -251,9 +269,12 @@ watch(() => props.strategies, rows => {
     <div class="task-content-grid">
       <div class="task-list-panel">
         <div class="task-panel-title">任务列表 <span>{{ tasks.length }} 条</span></div>
-        <button v-for="task in tasks" :key="task.id" class="task-list-item" :class="{ selected: selectedTaskId === task.id }" @click="selectedTaskId = task.id; loadTaskDetails(task.id)">
-          <strong>{{ task.task_no }}</strong><span>{{ task.decision_mode }} · {{ task.status }}</span>
-        </button>
+        <div v-for="task in tasks" :key="task.id" class="task-list-item" :class="{ selected: selectedTaskId === task.id }">
+          <button class="task-list-select" type="button" @click="selectedTaskId = task.id; loadTaskDetails(task.id)">
+            <strong>{{ task.task_no }}</strong><span>{{ task.decision_mode }} · {{ task.status }}</span>
+          </button>
+          <el-button class="task-delete-button" link type="danger" size="small" @click.stop="deleteTask(task)">删除</el-button>
+        </div>
         <el-empty v-if="!tasks.length" description="暂无投放任务" :image-size="65" />
       </div>
       <div class="task-detail-panel" v-loading="loading">
@@ -334,8 +355,11 @@ watch(() => props.strategies, rows => {
 .task-list-panel,.task-detail-panel{min-width:0;padding:14px;border:1px solid #edf0f4;border-radius:12px}
 .task-panel-title{display:flex;justify-content:space-between;gap:8px;margin-bottom:12px;color:#344054;font-size:12px;font-weight:700}
 .task-panel-title span{color:#8b94a3;font-weight:400}
-.task-list-item{display:block;width:100%;padding:11px;margin-bottom:7px;border:1px solid transparent;border-radius:9px;background:#f8f9fb;text-align:left;cursor:pointer}
-.task-list-item.selected{border-color:#cfe2fb;background:#f1f7ff}.task-list-item strong,.task-list-item span{display:block;overflow-wrap:anywhere}.task-list-item strong{font-size:11px;color:#344054}.task-list-item span{margin-top:5px;font-size:10px;color:#8b94a3}
+.task-list-item{display:flex;align-items:center;gap:6px;width:100%;padding:7px 8px;margin-bottom:7px;border:1px solid transparent;border-radius:9px;background:#f8f9fb}
+.task-list-item.selected{border-color:#cfe2fb;background:#f1f7ff}
+.task-list-select{flex:1;min-width:0;padding:4px 3px;border:0;background:transparent;text-align:left;cursor:pointer}
+.task-list-select strong,.task-list-select span{display:block;overflow-wrap:anywhere}.task-list-select strong{font-size:11px;color:#344054}.task-list-select span{margin-top:5px;font-size:10px;color:#8b94a3}
+.task-delete-button{flex:none}
 .task-subtitle{margin:16px 0 9px;color:#465267;font-size:11px;font-weight:700}
 .budget-plan-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px;border:1px solid #edf0f4;border-radius:9px}.budget-plan-row label{display:flex;align-items:center;gap:7px;color:#657084;font-size:10px}
 .decision-card{padding:12px;margin-bottom:8px;border:1px solid #edf0f4;border-radius:10px}
