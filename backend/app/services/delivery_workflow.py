@@ -373,12 +373,34 @@ def create_human_decision(db: Session, task_id: int, values: dict):
         raise WorkflowInvalid("只有人工决策模式允许创建人工决策")
     if task.status not in {"PENDING", "DRAFT"}:
         raise WorkflowInvalid("当前任务状态不允许新增决策")
+    if db.scalar(select(DeliveryDecision).where(DeliveryDecision.task_id == task_id)) is not None:
+        raise WorkflowConflict("该任务已有决策记录，不能重复制定人工决策")
+
+    plan = get_budget_plan(db, task_id)
+    total = _money(values["total_budget"])
+    daily = _money(values["daily_budget"])
+    update_budget_plan(db, task_id, {
+        "total_budget": total,
+        "daily_budget": daily,
+        "reason": "人工决策预算设定",
+    })
+    allocations = list_allocations(db, task_id)
+    allocated = sum((item.allocated_budget for item in allocations), Decimal("0.00"))
+    if allocated > total:
+        raise WorkflowInvalid("当前商品预算分配总额超过人工设定的任务总预算")
+
     row = DeliveryDecision(
         task_id=task.id, decision_type=values["decision_type"],
         decision_source="HUMAN", status="APPROVED",
-        recommendation=values.get("recommendation") or {"action": "START"},
-        reasoning=values.get("reasoning") or "人工制定并确认的模拟决策。",
-        metrics_snapshot={"is_mock": True},
+        recommendation={
+            "action": values["decision_type"],
+            "total_budget": str(total),
+            "daily_budget": str(daily),
+            "allocation_mode": plan.allocation_mode,
+            "product_count": len(allocations),
+        },
+        reasoning=values["reasoning"].strip(),
+        metrics_snapshot={"is_mock": True, "manually_defined": True},
     )
     db.add(row)
     db.flush()

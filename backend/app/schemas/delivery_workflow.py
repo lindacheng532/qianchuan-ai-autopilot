@@ -107,9 +107,10 @@ class DecisionReview(BaseModel):
 
 
 class HumanDecisionCreate(BaseModel):
-    decision_type: str = Field(default="START", max_length=30)
-    recommendation: dict = Field(default_factory=dict)
-    reasoning: str | None = Field(default=None, max_length=4000)
+    decision_type: Literal["START"] = "START"
+    total_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    daily_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    reasoning: str = Field(min_length=1, max_length=1000)
 
 
 class DecisionOut(BaseModel):

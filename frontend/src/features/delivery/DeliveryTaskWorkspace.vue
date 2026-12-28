@@ -36,6 +36,9 @@ const totalBudget = ref(500)
 const dailyBudget = ref(500)
 const allocationMode = ref<'MANUAL' | 'PRIORITY' | 'AI_OPTIMIZED'>('PRIORITY')
 const allocationReason = ref('人工预算分配调整')
+const humanDecisionDialog = ref(false)
+const humanDecisionSaving = ref(false)
+const humanDecisionForm = ref({ action: 'START', total_budget: 500, daily_budget: 500, reasoning: '' })
 
 const selectedTask = computed(() => tasks.value.find(item => item.id === selectedTaskId.value) || null)
 const selectedAccountId = computed(() => props.strategies.find(item => item.id === strategyId.value)?.account_id ?? null)
@@ -123,18 +126,37 @@ async function createTask() {
   finally { saving.value = false }
 }
 
+function openHumanDecisionDialog() {
+  if (!selectedTaskId.value || !budgetPlan.value) return
+  humanDecisionForm.value = {
+    action: 'START',
+    total_budget: Number(budgetPlan.value.total_budget),
+    daily_budget: Number(budgetPlan.value.daily_budget),
+    reasoning: '',
+  }
+  humanDecisionDialog.value = true
+}
+
 async function createHumanDecision() {
   if (!selectedTaskId.value) return
+  if (!humanDecisionForm.value.reasoning.trim()) {
+    ElMessage.warning('请填写人工决策说明')
+    return
+  }
+  humanDecisionSaving.value = true
   try {
-    await ElMessageBox.confirm('确认由人工制定并确认启动决策？', '人工决策', { type: 'warning' })
     await http.post(`/api/v1/delivery/tasks/${selectedTaskId.value}/decisions/manual`, {
-      decision_type: 'START', recommendation: { action: 'START' }, reasoning: '操作人员手动确认启动。',
+      decision_type: humanDecisionForm.value.action,
+      total_budget: humanDecisionForm.value.total_budget,
+      daily_budget: humanDecisionForm.value.daily_budget,
+      reasoning: humanDecisionForm.value.reasoning.trim(),
     })
-    ElMessage.success('人工决策已创建')
+    humanDecisionDialog.value = false
+    ElMessage.success('人工决策已创建并确认')
     await loadTaskDetails(selectedTaskId.value)
   } catch (error: unknown) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, '创建人工决策失败'))
-  }
+    ElMessage.error(getErrorMessage(error, '创建人工决策失败'))
+  } finally { humanDecisionSaving.value = false }
 }
 
 async function reviewDecision(row: Decision, approved: boolean) {
@@ -261,7 +283,7 @@ watch(() => props.strategies, rows => {
             </div>
           </div>
           <div v-if="selectedTask.decision_mode === 'MANUAL' && !decisions.length" class="decision-actions">
-            <el-button size="small" type="primary" @click="createHumanDecision">人工确认启动</el-button>
+            <el-button size="small" type="primary" @click="openHumanDecisionDialog">制定人工决策</el-button>
           </div>
           <el-empty v-if="!decisions.length" description="该模式尚无决策记录" :image-size="55" />
           <div class="task-subtitle">商品预算分配</div>
@@ -283,6 +305,29 @@ watch(() => props.strategies, rows => {
         <el-empty v-else description="选择任务查看预算、决策与执行记录" :image-size="65" />
       </div>
     </div>
+    <el-dialog v-model="humanDecisionDialog" title="制定人工投放决策" width="520px" append-to-body>
+      <el-form label-position="top">
+        <el-form-item label="决策动作">
+          <el-select v-model="humanDecisionForm.action" style="width:100%">
+            <el-option label="启动投放" value="START" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="任务总预算（元）">
+          <el-input-number v-model="humanDecisionForm.total_budget" :min="1" :precision="2" :max="accountConfig?.total_budget_limit" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="每日预算（元）">
+          <el-input-number v-model="humanDecisionForm.daily_budget" :min="1" :precision="2" :max="accountConfig?.daily_budget_limit" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="人工决策说明" required>
+          <el-input v-model="humanDecisionForm.reasoning" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="说明本次人工决策的依据和投放安排" />
+        </el-form-item>
+        <el-alert title="提交后将保存为已确认的人工决策；执行仍需单独点击“模拟执行”，不会调用千川接口。" type="info" :closable="false" />
+      </el-form>
+      <template #footer>
+        <el-button @click="humanDecisionDialog = false">取消</el-button>
+        <el-button type="primary" :loading="humanDecisionSaving" @click="createHumanDecision">提交人工决策</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
