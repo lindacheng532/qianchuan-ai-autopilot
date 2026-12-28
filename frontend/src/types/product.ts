@@ -5,6 +5,7 @@ export type Store = {
   store_name: string
   status: 'ACTIVE' | 'INACTIVE'
   is_mock: boolean
+  login_account_id: number | null
   created_at: string
   updated_at: string
 }
