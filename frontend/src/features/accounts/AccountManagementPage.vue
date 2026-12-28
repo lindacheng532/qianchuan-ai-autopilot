@@ -274,7 +274,7 @@ async function removeAdvertiserLink(accountId: number) {
     <template #footer><el-button @click="advertiserDialogVisible = false">取消</el-button><el-button type="primary" :loading="saving" :disabled="!advertiserForm.account_id.trim() || !advertiserForm.account_name.trim()" @click="saveAdvertiser">保存</el-button></template>
   </el-dialog>
 
-  <el-drawer v-model="associationVisible" :title="selectedLogin ? selectedLogin.display_name + ' · 广告账户关联' : '广告账户关联' size="720px" destroy-on-close>
+  <el-drawer v-model="associationVisible" :title="selectedLogin ? selectedLogin.display_name + ' · 广告账户关联' : '广告账户关联'" size="720px" destroy-on-close>
     <template v-if="selectedLogin">
       <div class="association-section">
         <div class="association-heading"><div><h3>关联广告账户</h3><p>一个登录账号可以关联多个广告账户。</p></div></div>
