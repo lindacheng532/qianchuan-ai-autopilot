@@ -8,8 +8,8 @@ from app.models import (
     AdvertiserAccount, LoginAccountAdvertiserAccount, QianchuanLoginAccount, Store,
 )
 from app.schemas.accounts import (
-    AccountCreate, AccountOut, AccountUpdate, LoginAccountCreate, LoginAccountOut,
-    LoginAccountStoreOut, LoginAccountUpdate,
+    AccountCreate, AccountOut, AccountUpdate, AvailableStoreOut, LoginAccountCreate,
+    LoginAccountOut, LoginAccountStoreOut, LoginAccountUpdate, StoreBindRequest,
 )
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
