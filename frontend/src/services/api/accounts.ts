@@ -23,6 +23,7 @@ export type DiscoveredStore = {
   status: string
   is_mock: boolean
   already_bound: boolean
+  bound_elsewhere: boolean
 }
 
 export type AccountStore = {
