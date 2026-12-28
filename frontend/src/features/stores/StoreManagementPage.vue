@@ -138,7 +138,7 @@ async function syncProducts(store: AccountStore) {
           <template #default="scope"><el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'" effect="plain">{{ scope.row.status === 'ACTIVE' ? '启用' : '停用' }}</el-tag></template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
-          <template #default="scope"><el-button type="primary" link :disabled="scope.row.status !== 'ACTIVE'" @click="openDiscovery(scope.row)">获取店铺</el-button></template>
+          <template #default="scope"><el-button type="primary" link :disabled="scope.row.status !== 'ACTIVE' || !scope.row.is_mock" @click="openDiscovery(scope.row)">{{ scope.row.is_mock ? '获取模拟店铺' : '官方接口待接入' }}</el-button></template>
         </el-table-column>
       </el-table>
     </div>
@@ -168,7 +168,7 @@ async function syncProducts(store: AccountStore) {
         </el-table-column>
         <el-table-column label="操作" width="190" fixed="right">
           <template #default="scope"><div class="store-row-actions">
-            <el-button link type="primary" :loading="saving" @click="syncProducts(scope.row)">同步商品</el-button>
+            <el-button link type="primary" :disabled="!scope.row.is_mock" :loading="saving" @click="syncProducts(scope.row)">{{ scope.row.is_mock ? '同步商品' : '官方接口待接入' }}</el-button>
             <el-button link type="danger" @click="unbindStore(scope.row)">解除绑定</el-button>
           </div></template>
         </el-table-column>
