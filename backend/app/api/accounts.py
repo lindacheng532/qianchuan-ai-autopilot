@@ -211,6 +211,10 @@ def list_available_login_account_stores(
                 existing[item["external_store_id"]].login_account_id == login_account.id
                 if item["external_store_id"] in existing else False
             ),
+            "bound_elsewhere": (
+                existing[item["external_store_id"]].login_account_id not in (None, login_account.id)
+                if item["external_store_id"] in existing else False
+            ),
         }
         for item in candidates
     ]
