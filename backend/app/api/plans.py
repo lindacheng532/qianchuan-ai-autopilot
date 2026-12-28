@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.models import AccountProduct, AdPlan, Product
+from app.models import AccountProduct, AdPlan, Product, StoreProduct
 from app.schemas.plans import MockPlanUpdate, PlanOut, PlanProductLinkUpdate
 
 router = APIRouter(prefix="/plans", tags=["plans"])
@@ -49,6 +49,11 @@ def link_plan_product(
             raise HTTPException(status_code=404, detail="商品不存在")
         if product.status != "ACTIVE":
             raise HTTPException(status_code=422, detail="停用商品不能关联广告计划")
+        store_product = db.scalar(
+            select(StoreProduct.id).where(StoreProduct.product_id == product.id).limit(1)
+        )
+        if store_product is None:
+            raise HTTPException(status_code=422, detail="只能关联已同步到店铺的商品")
         account_product = db.scalar(
             select(AccountProduct).where(
                 AccountProduct.account_id == plan.account_id,
