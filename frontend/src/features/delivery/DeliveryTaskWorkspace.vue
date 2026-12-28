@@ -231,6 +231,12 @@ onMounted(() => { loadTasks() })
 watch(() => props.strategies, rows => {
   if (!strategyId.value) strategyId.value = rows.find(item => item.status === 'ACTIVE')?.id ?? null
 }, { immediate: true })
+
+watch(strategyId, id => {
+  const strategy = props.strategies.find(item => item.id === id)
+  const configuredDaily = Number(strategy?.rule_config?.daily_budget ?? 0)
+  if (configuredDaily > 0) dailyBudget.value = configuredDaily
+}, { immediate: true })
 </script>
 
 <template>
@@ -252,7 +258,7 @@ watch(() => props.strategies, rows => {
       </el-select>
       <el-button type="primary" :loading="saving" :disabled="!activeStrategies.length" @click="createTask">创建模拟任务</el-button>
     </div>
-    <div class="task-create-hint">输入顺序：策略、任务总预算、每日预算、预算分配方式。每日预算不能超过策略中设置的上限。</div>
+    <div class="task-create-hint">每日预算默认读取所选策略配置，可按需调整，但不能超过广告账户的每日预算上限；任务总预算是本次任务累计预算上限。</div>
     <div v-if="accountConfig" class="account-guardrails">
       <div class="account-guardrails-heading"><strong>账户级预算与风控边界</strong><span>任务与商品预算不得突破此处限制</span></div>
       <div class="account-guardrails-fields">
