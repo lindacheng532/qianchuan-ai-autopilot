@@ -120,6 +120,7 @@ class LoginAccountStoreOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    login_account_id: int | None
     external_store_id: str
     store_name: str
     platform: str
