@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models import AccountProduct, AdvertiserAccount, Product, ProductCost
@@ -72,6 +72,32 @@ def get_task(db: Session, task_id: int) -> DeliveryTask:
     if row is None:
         raise WorkflowNotFound("投放任务不存在")
     return row
+
+
+def delete_task(db: Session, task_id: int) -> None:
+    task = get_task(db, task_id)
+    if task.status not in {"DRAFT", "PENDING", "CANCELLED"}:
+        raise WorkflowInvalid("只有草稿、待处理或已取消的任务可以删除")
+    has_execution = db.scalar(
+        select(DeliveryExecutionRecord.id)
+        .where(DeliveryExecutionRecord.task_id == task_id)
+        .limit(1)
+    )
+    if has_execution is not None:
+        raise WorkflowConflict("任务已有执行记录，不能删除；请保留任务及执行审计记录")
+
+    plan_ids = select(DeliveryBudgetPlan.id).where(DeliveryBudgetPlan.task_id == task_id)
+    db.execute(delete(DeliveryBudgetAdjustment).where(
+        DeliveryBudgetAdjustment.budget_plan_id.in_(plan_ids)
+    ))
+    db.execute(delete(DeliveryBudgetAllocation).where(
+        DeliveryBudgetAllocation.budget_plan_id.in_(plan_ids)
+    ))
+    db.execute(delete(DeliveryDecision).where(DeliveryDecision.task_id == task_id))
+    db.execute(delete(DeliveryBudgetPlan).where(DeliveryBudgetPlan.task_id == task_id))
+    db.execute(delete(DeliveryTaskProduct).where(DeliveryTaskProduct.task_id == task_id))
+    db.delete(task)
+    db.flush()
 
 
 def list_task_products(db: Session, task_id: int):
