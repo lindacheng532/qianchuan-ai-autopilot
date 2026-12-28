@@ -111,6 +111,22 @@ async function toggleLoginStatus(row: LoginAccount) {
   }
 }
 
+async function toggleAdvertiserStatus(row: Account) {
+  const nextStatus = row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
+  try {
+    await ElMessageBox.confirm(
+      nextStatus === 'INACTIVE' ? '停用后该广告账户不能用于新增关联和后续投放任务，是否继续？' : '确定重新启用此广告账户？',
+      '确认广告账户状态变更',
+      { type: 'warning' },
+    )
+    await updateAccount(row.id, { status: nextStatus })
+    await loadData()
+    ElMessage.success(nextStatus === 'ACTIVE' ? '广告账户已启用' : '广告账户已停用')
+  } catch (error) {
+    if (error !== 'cancel') ElMessage.error(getErrorMessage(error, '更新广告账户状态失败'))
+  }
+}
+
 function openCreateAdvertiser() {
   editingAdvertiser.value = null
   advertiserForm.value = { account_id: '', account_name: '' }
@@ -269,7 +285,7 @@ async function removeStoreLink(storeId: number) {
         <el-table-column label="平台" width="120"><template #default="scope">{{ scope.row.platform || 'QIANCHUAN' }}</template></el-table-column>
         <el-table-column label="数据来源" width="110"><template #default="scope"><el-tag :type="scope.row.is_mock ? 'warning' : 'success'" effect="plain">{{ scope.row.is_mock ? 'Mock' : '真实数据' }}</el-tag></template></el-table-column>
         <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'" effect="plain">{{ scope.row.status === 'ACTIVE' ? '启用' : '停用' }}</el-tag></template></el-table-column>
-        <el-table-column label="操作" width="100" fixed="right"><template #default="scope"><el-button link @click="openEditAdvertiser(scope.row)">编辑</el-button></template></el-table-column>
+        <el-table-column label="操作" width="160" fixed="right"><template #default="scope"><div class="account-row-actions"><el-button link @click="openEditAdvertiser(scope.row)">编辑</el-button><el-button link :type="scope.row.status === 'ACTIVE' ? 'danger' : 'success'" @click="toggleAdvertiserStatus(scope.row)">{{ scope.row.status === 'ACTIVE' ? '停用' : '启用' }}</el-button></div></template></el-table-column>
       </el-table>
       <p class="account-footnote">广告账户与登录账号是不同实体；一个登录账号可关联多个广告账户。</p>
     </div>
