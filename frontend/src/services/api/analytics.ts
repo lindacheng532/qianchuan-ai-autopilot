@@ -22,6 +22,6 @@ export async function getMetricSnapshots(params: SnapshotFilters): Promise<Metri
   return (await http.get<MetricSnapshotData>('/api/v1/analytics/snapshots', { params })).data
 }
 
-export async function getProductAnalytics(params: { account_id?: number }): Promise<ProductAnalyticsData> {
+export async function getProductAnalytics(params: { account_id?: number; status?: string }): Promise<ProductAnalyticsData> {
   return (await http.get<ProductAnalyticsData>('/api/v1/analytics/products', { params })).data
 }
