@@ -75,6 +75,7 @@ def get_plan_business_analytics(
             "plan_id": plan.plan_id,
             "plan_name": plan.plan_name,
             "product_name": plan.product_name,
+            "product_id": plan.product_id,
             "status": plan.status,
             "spend": spend,
             "revenue": revenue,
