@@ -18,6 +18,7 @@ const discoveryVisible = ref(false)
 const selectedLoginAccount = ref<LoginAccount | null>(null)
 const discoveredStores = ref<DiscoveredStore[]>([])
 const discoveryLoading = ref(false)
+const unbindingStoreId = ref<string | null>(null)
 const search = ref('')
 
 const filteredStores = computed(() => stores.value.filter(store =>
@@ -74,8 +75,8 @@ async function bindStore(store: DiscoveredStore) {
   } finally { saving.value = false }
 }
 
-async function unbindStore(store: AccountStore) {
-  if (store.login_account_id === null) return
+async function unbindStore(store: AccountStore): Promise<boolean> {
+  if (store.login_account_id === null) return false
   try {
     await ElMessageBox.confirm(
       '解除绑定只会取消 AutoPilot 与该店铺的关联，不会删除抖音店铺或历史商品资料。是否继续？',
@@ -85,8 +86,38 @@ async function unbindStore(store: AccountStore) {
     await unlinkLoginAccountStore(store.login_account_id, store.id)
     await loadData()
     ElMessage.success('店铺已解除绑定')
+    return true
   } catch (error) {
     if (error !== 'cancel') ElMessage.error(getErrorMessage(error, '解除绑定失败'))
+    return false
+  }
+}
+
+async function unbindDiscoveredStore(store: DiscoveredStore) {
+  const loginAccount = selectedLoginAccount.value
+  if (!loginAccount) return
+  const boundStore = stores.value.find(item =>
+    item.external_store_id === store.external_store_id
+    && item.login_account_id === loginAccount.id,
+  )
+  if (!boundStore) {
+    try {
+      discoveredStores.value = await getAvailableStores(loginAccount.id)
+    } catch (error) {
+      ElMessage.error(getErrorMessage(error, '刷新店铺列表失败'))
+    }
+    return
+  }
+
+  unbindingStoreId.value = store.external_store_id
+  try {
+    if (await unbindStore(boundStore)) {
+      discoveredStores.value = await getAvailableStores(loginAccount.id)
+    }
+  } catch (error) {
+    ElMessage.error(getErrorMessage(error, '刷新店铺列表失败'))
+  } finally {
+    unbindingStoreId.value = null
   }
 }
 
@@ -186,7 +217,14 @@ async function syncProducts(store: AccountStore) {
       <el-table-column label="来源" width="100"><template #default="scope"><el-tag type="warning" effect="plain">{{ scope.row.is_mock ? 'Mock' : '官方' }}</el-tag></template></el-table-column>
       <el-table-column label="操作" width="120">
         <template #default="scope">
-          <el-tag v-if="scope.row.already_bound" type="success">已绑定</el-tag>
+          <el-button
+            v-if="scope.row.already_bound"
+            type="danger"
+            link
+            :loading="unbindingStoreId === scope.row.external_store_id"
+            :disabled="unbindingStoreId !== null && unbindingStoreId !== scope.row.external_store_id"
+            @click="unbindDiscoveredStore(scope.row)"
+          >解除绑定</el-button>
           <el-button v-else type="primary" link :loading="saving" @click="bindStore(scope.row)">绑定店铺</el-button>
         </template>
       </el-table-column>
