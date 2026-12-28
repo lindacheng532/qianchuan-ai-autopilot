@@ -15,7 +15,7 @@ from app.api.products import (
     unlink_store_product,
     update_product,
 )
-from app.models import AccountProduct, ProductCost
+from app.models import AccountProduct, Product, ProductCost
 from app.schemas.products import (
     ProductCostCreate,
     ProductCreate,
@@ -24,8 +24,10 @@ from app.schemas.products import (
     StoreProductCreate,
 )
 from app.services.product_center import (
+    InvalidResourceState,
     ResourceConflict,
     create_product_cost as service_create_cost,
+    sync_mock_store_products,
 )
 
 
@@ -204,3 +206,27 @@ def test_direct_service_overlap_error_is_domain_conflict(db_session):
             "effective_to": datetime(2026, 6, 1),
         })
     db_session.rollback()
+
+
+
+def test_mock_store_product_sync_imports_products_and_updates_listing_status(db_session):
+    store = _create_store(db_session)
+
+    first_sync = sync_mock_store_products(db_session, store.id)
+    assert len(first_sync) == 2
+    assert {product.status for _, product in first_sync} == {"ACTIVE", "INACTIVE"}
+    assert all(product.is_mock for _, product in first_sync)
+
+    second_sync = sync_mock_store_products(db_session, store.id)
+    assert len(second_sync) == 2
+    assert db_session.query(Product).count() == 2
+    assert {link.listing_status for link, _ in second_sync} == {"ACTIVE", "INACTIVE"}
+
+
+def test_real_store_product_sync_is_not_faked(db_session):
+    store = _create_store(db_session, external_id="STORE-REAL-001")
+    store.is_mock = False
+    db_session.flush()
+
+    with pytest.raises(InvalidResourceState):
+        sync_mock_store_products(db_session, store.id)
