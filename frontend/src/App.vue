@@ -18,6 +18,7 @@ import OverviewPage from './features/overview/OverviewPage.vue'
 import ProductCenterPage from './features/products/ProductCenterPage.vue'
 import DeliveryCenterPage from './features/delivery/DeliveryCenterPage.vue'
 import AccountManagementPage from './features/accounts/AccountManagementPage.vue'
+import StoreManagementPage from './features/stores/StoreManagementPage.vue'
 
 const apiStatus = ref('检测中')
 const loading = ref(false)
@@ -95,6 +96,7 @@ onMounted(() => {
 
     <main v-loading="loading" class="main-content">
       <AccountManagementPage :active="activeSection === 'accounts'" />
+      <StoreManagementPage :active="activeSection === 'stores'" />
       <OverviewPage :accounts="accounts" :plans="plans" :alerts="alerts" :rules="rules" :active="activeSection === 'overview'" @refresh="loadDashboard(true)" />
       <ProductCenterPage :accounts="accounts" :active="activeSection === 'products'" />
       <DeliveryCenterPage :accounts="accounts" :active="activeSection === 'delivery'" />
