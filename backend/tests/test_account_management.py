@@ -5,6 +5,8 @@ from app.api.accounts import (
     create_login_account,
     link_login_account_advertiser_account,
     link_login_account_store,
+    bind_discovered_store,
+    list_available_login_account_stores,
     list_login_account_advertiser_accounts,
     list_login_account_stores,
     unlink_login_account_advertiser_account,
@@ -13,7 +15,7 @@ from app.api.accounts import (
 )
 from app.api.products import create_store
 from app.models import LoginAccountAdvertiserAccount, QianchuanLoginAccount
-from app.schemas.accounts import LoginAccountCreate, LoginAccountUpdate
+from app.schemas.accounts import LoginAccountCreate, LoginAccountUpdate, StoreBindRequest
 from app.schemas.products import StoreCreate
 
 
@@ -85,3 +87,55 @@ def test_inactive_login_account_cannot_be_linked(db_session):
     with pytest.raises(HTTPException) as exc:
         link_login_account_store(login_account.id, store.id, db_session)
     assert exc.value.status_code == 422
+
+
+
+def test_mock_login_account_discovers_and_binds_store(db_session):
+    login_account = _login_account(db_session)
+
+    candidates = list_available_login_account_stores(login_account.id, db_session)
+    assert len(candidates) == 2
+    assert all(item["is_mock"] for item in candidates)
+    assert candidates[0]["already_bound"] is False
+
+    bound = bind_discovered_store(
+        login_account.id,
+        StoreBindRequest(
+            external_store_id=candidates[0]["external_store_id"],
+            store_name=candidates[0]["store_name"],
+        ),
+        db_session,
+    )
+    assert bound.login_account_id == login_account.id
+    assert bound.is_mock is True
+
+    refreshed = list_available_login_account_stores(login_account.id, db_session)
+    assert refreshed[0]["already_bound"] is True
+
+
+def test_discovered_store_cannot_be_bound_to_two_login_accounts(db_session):
+    first = _login_account(db_session)
+    second = create_login_account(
+        LoginAccountCreate(login_name="second@example.com", display_name="第二账号"),
+        db_session,
+    )
+    candidate = list_available_login_account_stores(first.id, db_session)[0]
+    bind_discovered_store(
+        first.id,
+        StoreBindRequest(
+            external_store_id=candidate["external_store_id"],
+            store_name=candidate["store_name"],
+        ),
+        db_session,
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        bind_discovered_store(
+            second.id,
+            StoreBindRequest(
+                external_store_id=candidate["external_store_id"],
+                store_name=candidate["store_name"],
+            ),
+            db_session,
+        )
+    assert exc.value.status_code == 409
