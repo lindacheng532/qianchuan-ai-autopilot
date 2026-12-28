@@ -175,6 +175,8 @@ def list_available_login_account_stores(
     db: Session = Depends(get_db),
 ):
     login_account = _login_account_or_404(db, login_account_id)
+    if login_account.status != "ACTIVE":
+        raise HTTPException(status_code=422, detail="停用状态的登录账号不能获取店铺")
     if not login_account.is_mock:
         if login_account.authorization_status != "AUTHORIZED":
             raise HTTPException(status_code=403, detail="请先完成官方 OAuth 授权")
