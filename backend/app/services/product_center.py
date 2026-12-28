@@ -75,7 +75,8 @@ def get_product(db: Session, product_id: int) -> Product:
 
 def list_products(db: Session, platform: str | None = None, status: str | None = None,
                   store_id: int | None = None, account_id: int | None = None,
-                  search: str | None = None, offset: int = 0, limit: int = 50) -> list[Product]:
+                  search: str | None = None, offset: int = 0, limit: int = 50,
+                  linked_store_only: bool = False) -> list[Product]:
     query = select(Product).order_by(Product.id.desc()).offset(offset).limit(limit)
     if platform:
         query = query.where(Product.platform == platform.upper())
@@ -92,6 +93,12 @@ def list_products(db: Session, platform: str | None = None, status: str | None =
             select(AccountProduct.product_id).where(
                 AccountProduct.account_id == account_id, AccountProduct.status == "ACTIVE"
             )
+        ))
+    if linked_store_only:
+        query = query.where(Product.id.in_(
+            select(StoreProduct.product_id)
+            .join(Store, Store.id == StoreProduct.store_id)
+            .where(Store.login_account_id.is_not(None))
         ))
     if search:
         keyword = f"%{search.strip()}%"
@@ -176,10 +183,12 @@ def sync_mock_store_products(db: Session, store_id: int) -> list[tuple[StoreProd
             )
             db.add(link)
         else:
+            previous_status = link.listing_status
             link.external_listing_id = source["external_product_id"]
+            if previous_status != source["status"]:
+                link.listed_at = datetime.utcnow() if source["status"] == "ACTIVE" else link.listed_at
+                link.unlisted_at = datetime.utcnow() if source["status"] != "ACTIVE" else None
             link.listing_status = source["status"]
-            link.listed_at = datetime.utcnow() if source["status"] == "ACTIVE" else link.listed_at
-            link.unlisted_at = datetime.utcnow() if source["status"] != "ACTIVE" else None
 
     db.flush()
     return list_store_products(db, store_id)
