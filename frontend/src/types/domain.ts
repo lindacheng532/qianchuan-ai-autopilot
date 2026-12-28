@@ -35,3 +35,38 @@ export interface RulePayload {
   account_ids: number[]
   ad_plan_ids: number[]
 }
+
+export type ProductAnalyticsStore = { store_id: number; store_name: string; listing_status: string; is_mock: boolean }
+export type ProductAnalyticsItem = {
+  product_id: number
+  product_name: string
+  external_product_id: string
+  category: string | null
+  product_status: string
+  is_mock: boolean
+  stores: ProductAnalyticsStore[]
+  advertiser_accounts: string[]
+  plan_count: number
+  spend: string
+  revenue: string
+  roi: string | null
+  has_mock_data: boolean
+  cost_version: number | null
+  purchase_cost: string | null
+  packaging_cost: string | null
+  shipping_cost: string | null
+  other_cost: string | null
+  direct_unit_cost: string | null
+  platform_commission_rate: string | null
+  cost_effective_from: string | null
+  cost_effective_to: string | null
+  cost_available: boolean
+  sales_metrics_available: boolean
+}
+export type ProductAnalyticsData = {
+  summary: { product_count: number; products_with_cost: number; total_spend: string; total_revenue: string; overall_roi: string | null }
+  items: ProductAnalyticsItem[]
+  read_only: boolean
+  sales_metrics_available: boolean
+  metric_semantics: string
+}
