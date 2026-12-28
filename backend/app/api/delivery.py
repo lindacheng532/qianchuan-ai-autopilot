@@ -96,6 +96,17 @@ def change_strategy_status(
         _raise_domain_error(exc)
 
 
+@router.delete("/{strategy_id}")
+def delete_strategy(strategy_id: int, db: Session = Depends(get_db)):
+    try:
+        service.delete_strategy(db, strategy_id)
+        _commit(db)
+        return {"deleted": True}
+    except service.DeliveryStrategyError as exc:
+        db.rollback()
+        _raise_domain_error(exc)
+
+
 @router.get(
     "/{strategy_id}/products", response_model=list[DeliveryStrategyProductOut]
 )
