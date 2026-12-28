@@ -8,7 +8,7 @@ import {
   createProductCost,
 } from '../../services/api/products'
 import type { Account } from '../../types/domain'
-import type { AccountProduct, Product, ProductCost, ProductCostPayload, Store } from '../../types/product'
+import type { AccountProduct, Product, ProductCost, ProductCostPayload, Store, StoreProduct } from '../../types/product'
 
 const props = defineProps<{ accounts: Account[]; active: boolean }>()
 const loading = ref(false)
@@ -17,7 +17,7 @@ const products = ref<Product[]>([])
 const stores = ref<Store[]>([])
 const search = ref('')
 const statusFilter = ref('ALL')
-const storeListings = ref<import('../../types/product').StoreProduct[]>([])
+const storeListings = ref<StoreProduct[]>([])
 const storeFilter = ref<number | undefined>()
 const detailVisible = ref(false)
 const costDialogVisible = ref(false)
