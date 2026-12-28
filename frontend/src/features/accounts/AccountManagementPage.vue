@@ -3,11 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getErrorMessage } from '../../utils/errors'
 import {
-  createAccount, createLoginAccount, getAccountStores, getAccounts, getLoginAccountAdvertiserAccounts,
-  getLoginAccounts, linkLoginAccountAdvertiserAccount, linkLoginAccountStore,
-  unlinkLoginAccountAdvertiserAccount, unlinkLoginAccountStore, updateAccount, updateLoginAccount,
+  createAccount, createLoginAccount, getAccounts, getLoginAccountAdvertiserAccounts,
+  getLoginAccounts, linkLoginAccountAdvertiserAccount,
+  unlinkLoginAccountAdvertiserAccount, updateAccount, updateLoginAccount,
 } from '../../services/api/accounts'
-import type { AccountStore, LoginAccount } from '../../services/api/accounts'
+import type { LoginAccount } from '../../services/api/accounts'
 import type { Account } from '../../types/domain'
 
 const props = defineProps<{ active: boolean }>()
@@ -16,7 +16,6 @@ const loading = ref(false)
 const saving = ref(false)
 const loginAccounts = ref<LoginAccount[]>([])
 const advertiserAccounts = ref<Account[]>([])
-const stores = ref<AccountStore[]>([])
 const loginDialogVisible = ref(false)
 const advertiserDialogVisible = ref(false)
 const associationVisible = ref(false)
@@ -25,27 +24,19 @@ const editingAdvertiser = ref<Account | null>(null)
 const selectedLogin = ref<LoginAccount | null>(null)
 const linkedAdvertiserAccounts = ref<Account[]>([])
 const selectedAdvertiserId = ref<number | undefined>()
-const selectedStoreId = ref<number | undefined>()
 const loginForm = ref({ login_name: '', display_name: '', remark: '' })
 const advertiserForm = ref({ account_id: '', account_name: '' })
 
 const availableAdvertiserAccounts = computed(() => advertiserAccounts.value.filter(account =>
   account.status === 'ACTIVE' && !linkedAdvertiserAccounts.value.some(link => link.id === account.id),
 ))
-const linkedStores = computed(() => stores.value.filter(store => store.login_account_id === selectedLogin.value?.id))
-const availableStores = computed(() => stores.value.filter(store =>
-  store.status === 'ACTIVE' && store.login_account_id === null,
-))
 
 async function loadData() {
   loading.value = true
   try {
-    const [loginRows, accountRows, storeRows] = await Promise.all([
-      getLoginAccounts(), getAccounts(), getAccountStores(),
-    ])
+    const [loginRows, accountRows] = await Promise.all([getLoginAccounts(), getAccounts()])
     loginAccounts.value = loginRows
     advertiserAccounts.value = accountRows
-    stores.value = storeRows
     if (selectedLogin.value) {
       selectedLogin.value = loginRows.find(row => row.id === selectedLogin.value?.id) || null
     }
@@ -166,10 +157,8 @@ async function openAssociations(row: LoginAccount) {
   selectedLogin.value = row
   associationVisible.value = true
   selectedAdvertiserId.value = undefined
-  selectedStoreId.value = undefined
   try {
     linkedAdvertiserAccounts.value = await getLoginAccountAdvertiserAccounts(row.id)
-    stores.value = await getAccountStores()
   } catch (error) {
     ElMessage.error(getErrorMessage(error, '读取账号关联失败'))
   }
@@ -200,30 +189,6 @@ async function removeAdvertiserLink(accountId: number) {
   }
 }
 
-async function addStoreLink() {
-  if (!selectedLogin.value || !selectedStoreId.value) return
-  saving.value = true
-  try {
-    await linkLoginAccountStore(selectedLogin.value.id, selectedStoreId.value)
-    stores.value = await getAccountStores()
-    selectedStoreId.value = undefined
-    ElMessage.success('店铺关联成功')
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, '关联店铺失败'))
-  } finally { saving.value = false }
-}
-
-async function removeStoreLink(storeId: number) {
-  if (!selectedLogin.value) return
-  try {
-    await ElMessageBox.confirm('解除后店铺仍会保留，可重新关联到其他登录账号。是否继续？', '解除店铺关联', { type: 'warning' })
-    await unlinkLoginAccountStore(selectedLogin.value.id, storeId)
-    stores.value = await getAccountStores()
-    ElMessage.success('已解除店铺关联')
-  } catch (error) {
-    if (error !== 'cancel') ElMessage.error(getErrorMessage(error, '解除店铺关联失败'))
-  }
-}
 </script>
 
 <template>
@@ -232,7 +197,7 @@ async function removeStoreLink(storeId: number) {
       <div>
         <div class="eyebrow">ACCOUNT MANAGEMENT</div>
         <h2>账号管理</h2>
-        <p>分别管理千川登录账号与广告账户，并维护登录账号对应的店铺和广告账户关系。</p>
+        <p>分别管理千川登录账号与广告账户，维护登录账号资料及其关联的千川广告账户。</p>
       </div>
       <el-button @click="loadData">刷新</el-button>
     </div>
@@ -240,7 +205,6 @@ async function removeStoreLink(storeId: number) {
     <div class="account-summary-grid">
       <div class="account-summary-card"><span>千川登录账号</span><strong>{{ loginAccounts.length }}</strong><small>用于管理抖音 / 千川后台身份</small></div>
       <div class="account-summary-card"><span>广告账户</span><strong>{{ advertiserAccounts.length }}</strong><small>用于承载广告计划与投放数据</small></div>
-      <div class="account-summary-card"><span>已关联店铺</span><strong>{{ stores.filter(store => store.login_account_id !== null).length }}</strong><small>店铺归属一个登录账号</small></div>
     </div>
 
     <div class="account-toolbar">
@@ -267,7 +231,7 @@ async function removeStoreLink(storeId: number) {
         <el-table-column label="操作" width="230" fixed="right">
           <template #default="scope">
             <div class="account-row-actions">
-              <el-button link type="primary" @click="openAssociations(scope.row)">关联管理</el-button>
+              <el-button link type="primary" @click="openAssociations(scope.row)">关联广告账户</el-button>
               <el-button link @click="openEditLogin(scope.row)">编辑</el-button>
               <el-button link :type="scope.row.status === 'ACTIVE' ? 'danger' : 'success'" @click="toggleLoginStatus(scope.row)">{{ scope.row.status === 'ACTIVE' ? '停用' : '启用' }}</el-button>
             </div>
@@ -326,28 +290,13 @@ async function removeStoreLink(storeId: number) {
           <el-table-column label="操作" width="90"><template #default="scope"><el-button link type="danger" @click="removeAdvertiserLink(scope.row.id)">解除</el-button></template></el-table-column>
         </el-table>
       </div>
-      <el-divider />
-      <div class="association-section">
-        <div class="association-heading"><div><h3>归属店铺</h3><p>每个店铺归属一个千川登录账号。</p></div></div>
-        <div class="association-add">
-          <el-select v-model="selectedStoreId" clearable filterable placeholder="选择待关联的店铺">
-            <el-option v-for="store in availableStores" :key="store.id" :label="store.store_name + ' · ' + store.external_store_id" :value="store.id" />
-          </el-select>
-          <el-button type="primary" :disabled="!selectedStoreId" :loading="saving" @click="addStoreLink">关联店铺</el-button>
-        </div>
-        <el-table :data="linkedStores" stripe empty-text="尚未关联店铺">
-          <el-table-column label="店铺" min-width="220"><template #default="scope"><div class="account-cell"><strong>{{ scope.row.store_name }}</strong><span>{{ scope.row.external_store_id }}</span></div></template></el-table-column>
-          <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'">{{ scope.row.status === 'ACTIVE' ? '启用' : '停用' }}</el-tag></template></el-table-column>
-          <el-table-column label="操作" width="90"><template #default="scope"><el-button link type="danger" @click="removeStoreLink(scope.row.id)">解除</el-button></template></el-table-column>
-        </el-table>
-      </div>
     </template>
   </el-drawer>
 </template>
 
 <style scoped>
 .account-management { padding-bottom: 30px; }
-.account-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 22px 0 24px; }
+.account-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 22px 0 24px; }
 .account-summary-card { padding: 17px 19px; border: 1px solid #e9edf3; border-radius: 12px; background: #fff; display: grid; gap: 7px; }
 .account-summary-card span { color: #687386; font-size: 12px; }
 .account-summary-card strong { color: #202938; font-size: 26px; line-height: 1.1; }
