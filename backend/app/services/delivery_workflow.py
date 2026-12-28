@@ -117,7 +117,11 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
     if strategy.is_mock is not True:
         raise WorkflowInvalid("当前阶段仅允许创建模拟投放任务")
 
-    daily = _money(values["daily_budget"])
+    configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
+    if configured_daily <= 0:
+        raise WorkflowInvalid("策略尚未配置有效的每日预算")
+    daily_value = values.get("daily_budget")
+    daily = _money(daily_value if daily_value is not None else configured_daily)
     total = _money(values["total_budget"])
     account_config = get_account_config(db, strategy.account_id)
     if daily > account_config.daily_budget_limit:
@@ -127,8 +131,6 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
     configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
     if configured_daily <= 0:
         raise WorkflowInvalid("策略尚未配置有效的每日预算")
-    if daily > configured_daily:
-        raise WorkflowInvalid(f"任务每日预算不能超过策略预算上限 ¥{configured_daily}")
     if total < daily:
         raise WorkflowInvalid("任务总预算不能低于每日预算")
 
@@ -299,9 +301,6 @@ def update_budget_plan(db: Session, task_id: int, values: dict):
     account_config = get_account_config(db, task.account_id)
     new_total = _money(values.get("total_budget", plan.total_budget))
     new_daily = _money(values.get("daily_budget", plan.daily_budget))
-    configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
-    if new_daily > configured_daily:
-        raise WorkflowInvalid(f"每日预算不能超过策略预算上限 ¥{configured_daily}")
     if new_daily > account_config.daily_budget_limit:
         raise WorkflowInvalid(f"每日预算超过账户上限 ¥{account_config.daily_budget_limit}")
     if new_total > account_config.total_budget_limit:
@@ -420,13 +419,10 @@ def create_human_decision(db: Session, task_id: int, values: dict):
     account_config = get_account_config(db, task.account_id)
     total = _money(plan.total_budget)
     daily = _money(plan.daily_budget)
-    configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
     if total > account_config.total_budget_limit:
         raise WorkflowInvalid("任务总预算超过账户上限")
     if daily > account_config.daily_budget_limit:
         raise WorkflowInvalid("任务每日预算超过账户上限")
-    if daily > configured_daily:
-        raise WorkflowInvalid(f"每日预算不能超过策略预算上限 ¥{configured_daily}")
     if total < daily:
         raise WorkflowInvalid("任务总预算不能低于每日预算")
 
