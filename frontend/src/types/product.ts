@@ -64,19 +64,6 @@ export type AccountProduct = {
   account: { id: number; account_id: string; account_name: string; status: string; is_mock: boolean }
 }
 
-export type ProductCreatePayload = {
-  platform: string
-  external_product_id: string
-  product_name: string
-  product_code?: string | null
-  category?: string | null
-  status: 'ACTIVE' | 'INACTIVE'
-  cover_image_url?: string | null
-  is_mock: boolean
-}
-
-export type ProductUpdatePayload = Partial<Pick<ProductCreatePayload, 'product_name' | 'product_code' | 'category' | 'status' | 'cover_image_url'>>
-
 export type StoreCreatePayload = {
   platform: string
   external_store_id: string
