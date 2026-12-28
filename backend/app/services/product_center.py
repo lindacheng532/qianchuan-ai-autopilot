@@ -195,7 +195,7 @@ def sync_store_products(
             link = StoreProduct(
                 store_id=store.id,
                 product_id=product.id,
-                external_listing_id=source["external_listing_id"] or source["external_product_id"],
+                external_listing_id=source.get("external_listing_id") or source["external_product_id"],
                 listing_status=source["listing_status"],
                 listed_at=now if source["listing_status"] == "ACTIVE" else None,
                 unlisted_at=now if source["listing_status"] == "INACTIVE" else None,
@@ -203,7 +203,7 @@ def sync_store_products(
             db.add(link)
         else:
             previous_status = link.listing_status
-            link.external_listing_id = source["external_listing_id"] or source["external_product_id"]
+            link.external_listing_id = source.get("external_listing_id") or source["external_product_id"]
             if previous_status != source["listing_status"]:
                 link.listed_at = now if source["listing_status"] == "ACTIVE" else link.listed_at
                 link.unlisted_at = now if source["listing_status"] == "INACTIVE" else None
