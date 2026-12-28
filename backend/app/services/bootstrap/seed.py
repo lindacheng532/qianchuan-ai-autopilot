@@ -41,8 +41,8 @@ DEMO_PRODUCTS = (
     ("MOCK-PRODUCT-004", "便携清洁刷", "清洁用品", 1),
     ("MOCK-PRODUCT-005", "桌面收纳架", "家居日用", 1),
     ("MOCK-PRODUCT-006", "硅胶厨房铲", "厨房用品", 1),
-    ("MOCK-PRODUCT-007", "旅行分装瓶", "出行用品", 2),
-    ("MOCK-PRODUCT-008", "抽屉整理盒", "家居日用", 2),
+    ("MOCK-PRODUCT-007", "旅行分装瓶", "出行用品", 1),
+    ("MOCK-PRODUCT-008", "抽屉整理盒", "家居日用", 1),
 )
 
 DEMO_STORE_PRODUCTS = {
@@ -134,7 +134,6 @@ def _seed_stores(db: Session, login_accounts: list[QianchuanLoginAccount]):
             {"store_name": name, "login_account_id": login_accounts[login_index].id,
              "status": "ACTIVE", "is_mock": True},
         )
-        # These reserved MOCK stores always belong to their matching demo login identity.
         store.store_name = name
         store.login_account_id = login_accounts[login_index].id
         store.status = "ACTIVE"
