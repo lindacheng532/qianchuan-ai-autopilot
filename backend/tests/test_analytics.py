@@ -170,8 +170,14 @@ def test_product_analytics_does_not_invent_sales_metrics_or_include_unlinked_pro
 def test_plan_can_be_linked_to_product_owned_by_same_advertiser_account(db_session, account, plan):
     from app.api.plans import link_plan_product
     from app.schemas.plans import PlanProductLinkUpdate
-    from app.models import AccountProduct, Product
+    from app.models import AccountProduct, Product, QianchuanLoginAccount, Store, StoreProduct
 
+    login = QianchuanLoginAccount(login_name="plan-link-login", display_name="计划关联登录", is_mock=True)
+    db_session.add(login)
+    db_session.flush()
+    store = Store(platform="QIANCHUAN", external_store_id="STORE-PLAN-LINK", store_name="计划关联店铺", login_account_id=login.id, is_mock=True)
+    db_session.add(store)
+    db_session.flush()
     product = Product(
         platform="QIANCHUAN",
         external_product_id="PRODUCT-PLAN-LINK",
@@ -181,11 +187,10 @@ def test_plan_can_be_linked_to_product_owned_by_same_advertiser_account(db_sessi
     )
     db_session.add(product)
     db_session.flush()
-    db_session.add(AccountProduct(
-        account_id=account.id,
-        product_id=product.id,
-        status="ACTIVE",
-    ))
+    db_session.add_all([
+        AccountProduct(account_id=account.id, product_id=product.id, status="ACTIVE"),
+        StoreProduct(store_id=store.id, product_id=product.id, listing_status="ACTIVE"),
+    ])
     db_session.flush()
 
     result = link_plan_product(
@@ -202,8 +207,14 @@ def test_plan_product_link_rejects_product_not_associated_with_plan_account(db_s
     import pytest
     from app.api.plans import link_plan_product
     from app.schemas.plans import PlanProductLinkUpdate
-    from app.models import Product
+    from app.models import Product, QianchuanLoginAccount, Store, StoreProduct
 
+    login = QianchuanLoginAccount(login_name="plan-link-invalid-login", display_name="计划关联登录二", is_mock=True)
+    db_session.add(login)
+    db_session.flush()
+    store = Store(platform="QIANCHUAN", external_store_id="STORE-PLAN-LINK-INVALID", store_name="计划关联店铺二", login_account_id=login.id, is_mock=True)
+    db_session.add(store)
+    db_session.flush()
     product = Product(
         platform="QIANCHUAN",
         external_product_id="PRODUCT-PLAN-LINK-INVALID",
@@ -212,6 +223,8 @@ def test_plan_product_link_rejects_product_not_associated_with_plan_account(db_s
         is_mock=True,
     )
     db_session.add(product)
+    db_session.flush()
+    db_session.add(StoreProduct(store_id=store.id, product_id=product.id, listing_status="ACTIVE"))
     db_session.flush()
 
     with pytest.raises(HTTPException) as exc:
