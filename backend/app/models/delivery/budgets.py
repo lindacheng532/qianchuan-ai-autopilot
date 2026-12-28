@@ -1,6 +1,7 @@
 """Delivery budget plans, allocations and audit history."""
 
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint
@@ -24,8 +25,8 @@ class DeliveryBudgetPlan(Base):
     daily_budget: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     allocation_mode: Mapped[str] = mapped_column(String(20), nullable=False, default="MANUAL")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="DRAFT")
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
 
 class DeliveryBudgetAllocation(Base):
@@ -41,8 +42,8 @@ class DeliveryBudgetAllocation(Base):
     task_product_id: Mapped[int] = mapped_column(ForeignKey("delivery_task_product.id"), nullable=False)
     allocated_budget: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     spent_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
 
 class DeliveryBudgetAdjustment(Base):
@@ -62,4 +63,4 @@ class DeliveryBudgetAdjustment(Base):
     reason: Mapped[str] = mapped_column(String(500), nullable=False)
     operator_type: Mapped[str] = mapped_column(String(20), nullable=False)
     operator_id: Mapped[int | None] = mapped_column(nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)

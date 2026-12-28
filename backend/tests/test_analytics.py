@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 from decimal import Decimal
 
 from app.api.analytics import get_plan_business_analytics
@@ -16,7 +17,7 @@ def test_analytics_aggregates_weighted_roi_and_account_totals(db_session, accoun
         revenue=Decimal("300.00"),
         roi=Decimal("3.0000"),
         stat_window="TODAY",
-        data_updated_at=datetime.utcnow(),
+        data_updated_at=utc_now(),
         is_mock=True,
     )
     db_session.add(second)
@@ -47,7 +48,7 @@ def test_analytics_filters_by_account_and_status(db_session, account, plan):
 
 
 def test_analytics_marks_stale_plan_data(db_session, account, plan):
-    plan.data_updated_at = datetime.utcnow() - timedelta(hours=1)
+    plan.data_updated_at = utc_now() - timedelta(hours=1)
 
     result = get_plan_business_analytics(db=db_session)
 
@@ -128,7 +129,7 @@ def test_product_analytics_joins_store_cost_and_linked_ad_plan(db_session, accou
         shipping_cost=Decimal("3.00"),
         platform_commission_rate=Decimal("0.05000"),
         other_cost=Decimal("1.00"),
-        effective_from=datetime.utcnow() - timedelta(days=1),
+        effective_from=utc_now() - timedelta(days=1),
         effective_to=None,
     ))
     db_session.commit()

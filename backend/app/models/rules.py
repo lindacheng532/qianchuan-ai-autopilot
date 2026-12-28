@@ -1,4 +1,5 @@
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import DateTime, Integer, JSON, Numeric, String
@@ -27,4 +28,4 @@ class MonitorRule(Base):
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     account_ids: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
     ad_plan_ids: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)

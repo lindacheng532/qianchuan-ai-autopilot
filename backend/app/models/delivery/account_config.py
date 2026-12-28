@@ -1,5 +1,6 @@
 """Account-level delivery guardrails inherited by strategies and products."""
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, JSON, Numeric, String, UniqueConstraint
@@ -28,5 +29,5 @@ class DeliveryAccountConfig(Base):
     max_active_products: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     risk_config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     is_mock: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, onupdate=utc_now)

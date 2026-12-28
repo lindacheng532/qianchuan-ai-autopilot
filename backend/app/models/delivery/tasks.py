@@ -1,6 +1,7 @@
 """Delivery task and immutable task-product snapshot models."""
 
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, UniqueConstraint
@@ -31,8 +32,8 @@ class DeliveryTask(Base):
     is_mock: Mapped[bool] = mapped_column(nullable=False, default=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
 
 class DeliveryTaskProduct(Base):
@@ -54,4 +55,4 @@ class DeliveryTaskProduct(Base):
     cost_version_id: Mapped[int | None] = mapped_column(ForeignKey("product_cost.id"), nullable=True)
     cost_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE")
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)

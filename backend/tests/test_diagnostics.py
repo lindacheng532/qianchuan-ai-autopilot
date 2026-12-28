@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 from decimal import Decimal
 
 from app.api.diagnostics import get_alert_diagnosis
@@ -25,7 +26,7 @@ def test_diagnose_roi_alert_returns_evidence_without_writing(db_session, alert, 
 def test_diagnose_stale_data_does_not_infer_roi_cause(db_session, alert, plan, rule):
     alert.title = "数据过期：测试计划"
     alert.rule_id = rule.id
-    plan.data_updated_at = datetime.utcnow() - timedelta(hours=2)
+    plan.data_updated_at = utc_now() - timedelta(hours=2)
 
     result = get_alert_diagnosis(alert.id, db_session)
 

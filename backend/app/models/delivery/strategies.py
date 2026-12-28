@@ -1,6 +1,7 @@
 """Delivery strategy models."""
 
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, UniqueConstraint
@@ -29,8 +30,8 @@ class DeliveryStrategy(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     description: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     is_mock: Mapped[bool] = mapped_column(nullable=False, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
 
 class DeliveryStrategyProduct(Base):
@@ -49,4 +50,4 @@ class DeliveryStrategyProduct(Base):
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     target_roi: Mapped[Decimal | None] = mapped_column(Numeric(10, 4), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE")
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)

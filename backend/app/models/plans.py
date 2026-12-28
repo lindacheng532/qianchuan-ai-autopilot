@@ -1,4 +1,5 @@
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint
@@ -22,7 +23,7 @@ class AdPlan(Base):
     revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
     roi: Mapped[Decimal] = mapped_column(Numeric(10, 4), default=Decimal("0"))
     stat_window: Mapped[str] = mapped_column(String(32), default="TODAY")
-    data_updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    data_updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     is_mock: Mapped[bool] = mapped_column(default=True)
 
     account: Mapped["AdvertiserAccount"] = relationship(back_populates="plans")

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 
 import redis
 from celery.utils.log import get_task_logger
@@ -21,7 +22,7 @@ def run_due_rules() -> dict:
     totals = {"rules_due": 0, "rules_run": 0, "plans_checked": 0, "alerts_created": 0, "locks_skipped": 0}
 
     try:
-        now = datetime.utcnow()
+        now = utc_now()
         enabled_rules = db.scalars(
             select(MonitorRule).where(MonitorRule.enabled.is_(True)).order_by(
                 MonitorRule.priority.asc(), MonitorRule.id.asc()
@@ -46,14 +47,14 @@ def run_due_rules() -> dict:
                 rule = db.get(MonitorRule, candidate.id)
                 if rule is None or not rule.enabled:
                     continue
-                if rule.last_checked_at and rule.last_checked_at > datetime.utcnow() - timedelta(minutes=rule.interval_minutes):
+                if rule.last_checked_at and rule.last_checked_at > utc_now() - timedelta(minutes=rule.interval_minutes):
                     continue
 
                 result = evaluate_enabled_rules(db, rule_ids=[rule.id])
                 totals["rules_run"] += 1
                 totals["plans_checked"] += result["plans_checked"]
                 totals["alerts_created"] += result["alerts_created"]
-                rule.last_checked_at = datetime.utcnow()
+                rule.last_checked_at = utc_now()
                 db.commit()
             except Exception:
                 db.rollback()

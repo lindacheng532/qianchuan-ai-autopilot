@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -84,7 +85,7 @@ def update_mock_plan_data(plan_id: str, payload: MockPlanUpdate, db: Session = D
     plan.spend = payload.spend
     plan.roi = payload.roi
     plan.revenue = (payload.spend * payload.roi).quantize(Decimal("0.01"))
-    plan.data_updated_at = datetime.utcnow() - timedelta(minutes=payload.data_age_minutes)
+    plan.data_updated_at = utc_now() - timedelta(minutes=payload.data_age_minutes)
     plan.status = payload.status
     db.commit()
     db.refresh(plan)

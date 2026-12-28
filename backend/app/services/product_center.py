@@ -1,5 +1,6 @@
 """Business operations for stores, products, associations, and cost history."""
 from datetime import datetime, timezone
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -159,7 +160,7 @@ def sync_store_products(
         normalized[external_id] = {**source, "external_product_id": external_id,
                                    "product_name": name, "listing_status": listing_status}
 
-    now = datetime.utcnow()
+    now = utc_now()
     existing_links = list(db.scalars(
         select(StoreProduct).where(StoreProduct.store_id == store.id)
     ).all())

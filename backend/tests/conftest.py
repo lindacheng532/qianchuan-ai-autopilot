@@ -7,6 +7,7 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 
 import pytest
@@ -69,7 +70,7 @@ def plan(db_session, account):
         revenue=Decimal("200.00"),
         roi=Decimal("1.0000"),
         stat_window="TODAY",
-        data_updated_at=datetime.utcnow(),
+        data_updated_at=utc_now(),
         is_mock=True,
     )
     db_session.add(row)

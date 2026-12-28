@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -18,7 +19,7 @@ def seed_demo_data(db: Session) -> None:
     db.add_all(accounts)
     db.flush()
 
-    now = datetime.utcnow()
+    now = utc_now()
     plans = [
         AdPlan(account_id=accounts[0].id, plan_id="PLAN-1001", plan_name="春季爆款短视频计划", product_name="家居收纳盒", status="RUNNING", spend=Decimal("186.50"), revenue=Decimal("210.00"), roi=Decimal("1.1260"), data_updated_at=now, is_mock=True),
         AdPlan(account_id=accounts[0].id, plan_id="PLAN-1002", plan_name="厨房用品测款计划", product_name="厨房置物架", status="RUNNING", spend=Decimal("82.30"), revenue=Decimal("160.00"), roi=Decimal("1.9441"), data_updated_at=now, is_mock=True),

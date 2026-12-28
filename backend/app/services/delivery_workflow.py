@@ -1,5 +1,6 @@
 """Mock-only delivery workflow: tasks, budgets, decisions and execution."""
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 from uuid import uuid4
 
@@ -166,7 +167,7 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
         },
     }
     task = DeliveryTask(
-        task_no=f"DT-{datetime.utcnow():%Y%m%d%H%M%S}-{uuid4().hex[:6].upper()}",
+        task_no=f"DT-{utc_now():%Y%m%d%H%M%S}-{uuid4().hex[:6].upper()}",
         strategy_id=strategy.id, account_id=strategy.account_id,
         strategy_version=strategy.version, decision_mode=strategy.decision_mode,
         objective=strategy.objective, strategy_snapshot=snapshot,
@@ -467,7 +468,7 @@ def review_decision(db: Session, decision_id: int, values: dict):
     if row.status != "PENDING_REVIEW":
         raise WorkflowInvalid("只有待审核的决策可以审核")
     row.status = "APPROVED" if values["approved"] else "REJECTED"
-    row.reviewed_at = datetime.utcnow()
+    row.reviewed_at = utc_now()
     row.review_comment = values.get("comment")
     if not values["approved"]:
         task = get_task(db, row.task_id)
@@ -507,7 +508,7 @@ def execute_decision(db: Session, decision_id: int, idempotency_key: str):
         raise WorkflowInvalid("请先完成商品预算分配")
     if allocated > plan.total_budget:
         raise WorkflowInvalid("商品预算分配超过任务总预算")
-    now = datetime.utcnow()
+    now = utc_now()
     record = DeliveryExecutionRecord(
         execution_no=f"EX-{now:%Y%m%d%H%M%S}-{uuid4().hex[:6].upper()}",
         idempotency_key=idempotency_key, task_id=task.id, decision_id=decision.id,
@@ -525,7 +526,7 @@ def execute_decision(db: Session, decision_id: int, idempotency_key: str):
     # This is deliberately a deterministic mock result. No platform API is called.
     record.status = "SUCCEEDED"
     record.result_snapshot = {"message": "模拟执行成功，未向千川平台发送任何请求。", "simulated": True}
-    record.completed_at = datetime.utcnow()
+    record.completed_at = utc_now()
     task.status = "COMPLETED"
     task.completed_at = record.completed_at
     decision.status = "EXECUTED"

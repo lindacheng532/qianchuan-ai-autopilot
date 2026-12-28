@@ -1,4 +1,5 @@
 from datetime import datetime
+from app.core.time import utc_now
 
 from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -15,6 +16,6 @@ class AdvertiserAccount(Base):
     platform: Mapped[str] = mapped_column(String(32), default="QIANCHUAN")
     status: Mapped[str] = mapped_column(String(24), default="ACTIVE")
     is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
     plans: Mapped[list["AdPlan"]] = relationship(back_populates="account")

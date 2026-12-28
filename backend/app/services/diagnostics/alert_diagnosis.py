@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -49,7 +50,7 @@ def _check_data_quality(state: DiagnosisState) -> dict:
         return {"data_quality": "UNKNOWN_STATUS"}
 
     max_age = rule.data_max_age_minutes if rule else 30
-    stale = plan.data_updated_at < datetime.utcnow() - timedelta(minutes=max_age)
+    stale = plan.data_updated_at < utc_now() - timedelta(minutes=max_age)
     if stale or alert.title.startswith("数据过期："):
         return {"data_quality": "STALE"}
     return {"data_quality": "FRESH"}
@@ -155,7 +156,7 @@ def _build_result(state: DiagnosisState) -> dict:
             "evidence": state["evidence"],
             "recommendations": state["recommendations"],
             "limitations": state["limitations"],
-            "generated_at": datetime.utcnow().isoformat() + "Z",
+            "generated_at": utc_now().isoformat() + "Z",
             "mode": "READ_ONLY_RULE_BASED",
         }
     }

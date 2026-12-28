@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 from decimal import Decimal
 
 import pytest
@@ -169,7 +170,7 @@ def test_product_metric_snapshot_requires_matching_store_product(db_session):
     db_session.add(ProductMetricSnapshot(
         product_id=product.id,
         store_id=store_a.id,
-        captured_at=datetime.utcnow(),
+        captured_at=utc_now(),
         quality_flags=[],
     ))
     with pytest.raises(IntegrityError):
@@ -181,7 +182,7 @@ def test_product_metric_snapshot_accepts_valid_store_product(db_session):
     product = _product(db_session)
     db_session.add(StoreProduct(store_id=store.id, product_id=product.id))
     db_session.flush()
-    captured_at = datetime.utcnow()
+    captured_at = utc_now()
     db_session.add(ProductMetricSnapshot(
         product_id=product.id,
         store_id=store.id,

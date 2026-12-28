@@ -1,6 +1,7 @@
 """Simulated delivery execution audit records."""
 
 from datetime import datetime
+from app.core.time import utc_now
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, JSON, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -30,4 +31,4 @@ class DeliveryExecutionRecord(Base):
     is_simulated: Mapped[bool] = mapped_column(nullable=False, default=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)

@@ -1,5 +1,6 @@
 from decimal import Decimal
 from datetime import datetime
+from app.core.time import utc_now
 
 import pytest
 
@@ -27,7 +28,7 @@ def _active_strategy(db_session, account, mode="AI_ASSISTED"):
         product_id=product.id, version=1, purchase_cost=Decimal("20.00"),
         packaging_cost=Decimal("2.00"), shipping_cost=Decimal("3.00"),
         platform_commission_rate=Decimal("0.05"), other_cost=Decimal("1.00"),
-        effective_from=datetime.utcnow(), effective_to=None,
+        effective_from=utc_now(), effective_to=None,
     ))
     db_session.flush()
     strategy = delivery_strategy.create_strategy(db_session, {

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -39,7 +40,7 @@ def test_spend_below_minimum_does_not_alert(db_session, plan, rule):
 
 
 def test_stale_data_skips_roi_and_creates_stale_alert(db_session, plan, rule):
-    plan.data_updated_at = datetime.utcnow() - timedelta(minutes=45)
+    plan.data_updated_at = utc_now() - timedelta(minutes=45)
 
     result = evaluate_enabled_rules(db_session)
 

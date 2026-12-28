@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 from decimal import Decimal
 
 from app.api.analytics import get_metric_snapshots
@@ -7,7 +8,7 @@ from app.services.metric_snapshots import collect_metric_snapshots
 
 
 def test_snapshot_collection_is_idempotent_per_30_minute_bucket(db_session, plan):
-    now = datetime.utcnow()
+    now = utc_now()
     captured_at = now.replace(minute=0 if now.minute < 30 else 30, second=0, microsecond=0)
     plan.data_updated_at = captured_at - timedelta(minutes=1)
     first = collect_metric_snapshots(db_session, captured_at=captured_at)
@@ -73,7 +74,7 @@ def test_snapshot_marks_stat_window_and_source_time_regression(db_session, plan)
 
 
 def test_snapshot_query_filters_account_plan_and_time(db_session, account, plan):
-    captured_at = datetime.utcnow().replace(second=0, microsecond=0)
+    captured_at = utc_now().replace(second=0, microsecond=0)
     plan.data_updated_at = captured_at - timedelta(minutes=1)
     collect_metric_snapshots(db_session, captured_at=captured_at)
 

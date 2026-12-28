@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.core.time import utc_now
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -9,7 +10,7 @@ from app.models import AdPlan, AlertEvent, MonitorRule
 def _alert_exists(db: Session, account_id: int, plan_id: str, rule_id: int, title: str, cooldown_minutes: int) -> bool:
     conditions = [AlertEvent.status == "OPEN"]
     if cooldown_minutes > 0:
-        conditions.append(AlertEvent.created_at >= datetime.utcnow() - timedelta(minutes=cooldown_minutes))
+        conditions.append(AlertEvent.created_at >= utc_now() - timedelta(minutes=cooldown_minutes))
     return db.scalar(
         select(AlertEvent.id).where(
             AlertEvent.account_id == account_id,
@@ -43,7 +44,7 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
                 continue
             checked += 1
             account = plan.account
-            age_limit = datetime.utcnow() - timedelta(minutes=rule.data_max_age_minutes)
+            age_limit = utc_now() - timedelta(minutes=rule.data_max_age_minutes)
 
             if plan.data_updated_at < age_limit:
                 stale_data_skipped += 1

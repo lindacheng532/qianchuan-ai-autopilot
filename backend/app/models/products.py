@@ -4,6 +4,7 @@ Product identity is platform-scoped. Stores belong to a Qianchuan login account;
 advertising accounts may promote the same product independently through account_product.
 """
 from datetime import datetime
+from app.core.time import utc_now
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -29,8 +30,8 @@ class Store(Base):
     login_account_id: Mapped[int | None] = mapped_column(ForeignKey("qianchuan_login_account.id"), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="ACTIVE")
     is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)
 
 
 class Product(Base):
@@ -49,8 +50,8 @@ class Product(Base):
     status: Mapped[str] = mapped_column(String(24), default="ACTIVE")
     cover_image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)
 
 
 class StoreProduct(Base):
@@ -67,7 +68,7 @@ class StoreProduct(Base):
     listing_status: Mapped[str] = mapped_column(String(24), default="ACTIVE")
     listed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     unlisted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class AccountProduct(Base):
@@ -83,7 +84,7 @@ class AccountProduct(Base):
     status: Mapped[str] = mapped_column(String(24), default="ACTIVE")
     first_promoted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_promoted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class ProductCost(Base):
@@ -114,7 +115,7 @@ class ProductCost(Base):
     effective_from: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     effective_to: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     change_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class ProductMetricSnapshot(Base):
@@ -141,7 +142,7 @@ class ProductMetricSnapshot(Base):
     product_clicks: Mapped[int | None] = mapped_column(Integer, nullable=True)
     source: Mapped[str] = mapped_column(String(32), default="MOCK")
     source_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    captured_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    captured_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     quality_status: Mapped[str] = mapped_column(String(16), default="UNKNOWN")
     quality_flags: Mapped[list] = mapped_column(JSON, default=list)
     is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
