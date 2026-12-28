@@ -12,7 +12,10 @@ class PlanOut(BaseModel):
     plan_id: str
     plan_name: str
     product_name: str
-    product_id: int | None = None\n    delivery_task_id: int | None = None\n    delivery_execution_id: int | None = None\n    daily_budget: Decimal | None = None
+    product_id: int | None = None
+    delivery_task_id: int | None = None
+    delivery_execution_id: int | None = None
+    daily_budget: Decimal | None = None
     status: str
     spend: Decimal
     revenue: Decimal
