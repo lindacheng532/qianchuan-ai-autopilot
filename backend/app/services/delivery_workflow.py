@@ -7,7 +7,7 @@ from uuid import uuid4
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models import AccountProduct, AdvertiserAccount, Product, ProductCost
+from app.models import AccountProduct, AdPlan, AdvertiserAccount, Product, ProductCost
 from app.models.delivery import (
     DeliveryAccountConfig, DeliveryBudgetAdjustment, DeliveryBudgetAllocation, DeliveryBudgetPlan,
     DeliveryDecision, DeliveryExecutionRecord, DeliveryStrategy,
@@ -523,9 +523,80 @@ def execute_decision(db: Session, decision_id: int, idempotency_key: str):
     task.status = "RUNNING"
     decision.status = "EXECUTING"
     db.flush()
-    # This is deliberately a deterministic mock result. No platform API is called.
+    # Mock execution creates one internal ad-plan record per positively
+    # allocated task product. No Qianchuan platform API is called.
+    if not task.is_mock or not record.is_simulated:
+        raise WorkflowInvalid("当前广告计划自动生成仅支持 Mock 执行")
+
+    account = db.get(AdvertiserAccount, task.account_id)
+    if account is None or not account.is_mock:
+        raise WorkflowInvalid("Mock 投放任务必须关联 Mock 广告账户")
+
+    allocations_by_product = {
+        row.task_product_id: row
+        for row in allocations
+        if row.allocated_budget > Decimal("0.00")
+    }
+    task_products = {
+        row.id: row
+        for row in db.scalars(
+            select(DeliveryTaskProduct).where(
+                DeliveryTaskProduct.task_id == task.id
+            )
+        ).all()
+    }
+    total_allocated = sum(
+        (row.allocated_budget for row in allocations_by_product.values()),
+        Decimal("0.00"),
+    )
+    generated_plans = []
+    if total_allocated > 0:
+        remaining_daily = _money(plan.daily_budget)
+        positive_allocations = list(allocations_by_product.values())
+        for index, allocation in enumerate(positive_allocations):
+            task_product = task_products.get(allocation.task_product_id)
+            if task_product is None:
+                raise WorkflowInvalid("预算分配关联的任务商品不存在")
+            if index == len(positive_allocations) - 1:
+                product_daily_budget = remaining_daily
+            else:
+                product_daily_budget = _money(
+                    plan.daily_budget * allocation.allocated_budget / total_allocated
+                )
+                remaining_daily -= product_daily_budget
+
+            ad_plan = AdPlan(
+                account_id=task.account_id,
+                plan_id=f"MOCK-{record.execution_no}-{task_product.id}",
+                plan_name=f"{task_product.product_name_snapshot} · {task.task_no}",
+                product_name=task_product.product_name_snapshot,
+                product_id=task_product.product_id,
+                delivery_task_id=task.id,
+                delivery_execution_id=record.id,
+                daily_budget=product_daily_budget,
+                status="RUNNING",
+                spend=Decimal("0.00"),
+                revenue=Decimal("0.00"),
+                roi=Decimal("0.0000"),
+                stat_window="TODAY",
+                data_updated_at=record.completed_at or now,
+                is_mock=True,
+            )
+            db.add(ad_plan)
+            generated_plans.append({
+                "plan_id": ad_plan.plan_id,
+                "product_id": task_product.product_id,
+                "product_name": task_product.product_name_snapshot,
+                "daily_budget": str(product_daily_budget),
+            })
+
+    # Keep execution, generated plans and task state in one transaction.
     record.status = "SUCCEEDED"
-    record.result_snapshot = {"message": "模拟执行成功，未向千川平台发送任何请求。", "simulated": True}
+    record.result_snapshot = {
+        "message": "模拟执行成功，已生成内部模拟广告计划，未向千川平台发送任何请求。",
+        "simulated": True,
+        "generated_plans": generated_plans,
+    }
     record.completed_at = utc_now()
     task.status = "COMPLETED"
     task.completed_at = record.completed_at
