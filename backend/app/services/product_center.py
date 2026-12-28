@@ -117,6 +117,75 @@ def update_product(db: Session, product_id: int, values: dict) -> Product:
     return row
 
 
+def sync_mock_store_products(db: Session, store_id: int) -> list[tuple[StoreProduct, Product]]:
+    """Synchronize clearly-marked demo products for a Mock store.
+
+    The real Douyin product-list API is intentionally not simulated for non-Mock stores.
+    """
+    store = get_store(db, store_id)
+    if not store.is_mock:
+        raise InvalidResourceState("真实店铺商品同步接口尚未接入，当前不会伪造平台数据")
+
+    source_products = [
+        {
+            "external_product_id": f"MOCK-{store.id}-PRODUCT-001",
+            "product_name": f"{store.store_name} · 模拟商品 001",
+            "category": "演示商品",
+            "status": "ACTIVE",
+        },
+        {
+            "external_product_id": f"MOCK-{store.id}-PRODUCT-002",
+            "product_name": f"{store.store_name} · 模拟商品 002",
+            "category": "演示商品",
+            "status": "INACTIVE",
+        },
+    ]
+    for source in source_products:
+        product = db.scalar(select(Product).where(
+            Product.platform == store.platform,
+            Product.external_product_id == source["external_product_id"],
+        ))
+        if product is None:
+            product = Product(
+                platform=store.platform,
+                external_product_id=source["external_product_id"],
+                product_name=source["product_name"],
+                category=source["category"],
+                status=source["status"],
+                is_mock=True,
+            )
+            db.add(product)
+            db.flush()
+        else:
+            product.product_name = source["product_name"]
+            product.category = source["category"]
+            product.status = source["status"]
+            product.is_mock = True
+
+        link = db.scalar(select(StoreProduct).where(
+            StoreProduct.store_id == store.id,
+            StoreProduct.product_id == product.id,
+        ))
+        if link is None:
+            link = StoreProduct(
+                store_id=store.id,
+                product_id=product.id,
+                external_listing_id=source["external_product_id"],
+                listing_status=source["status"],
+                listed_at=datetime.utcnow() if source["status"] == "ACTIVE" else None,
+                unlisted_at=datetime.utcnow() if source["status"] != "ACTIVE" else None,
+            )
+            db.add(link)
+        else:
+            link.external_listing_id = source["external_product_id"]
+            link.listing_status = source["status"]
+            link.listed_at = datetime.utcnow() if source["status"] == "ACTIVE" else link.listed_at
+            link.unlisted_at = datetime.utcnow() if source["status"] != "ACTIVE" else None
+
+    db.flush()
+    return list_store_products(db, store_id)
+
+
 def list_store_products(db: Session, store_id: int):
     get_store(db, store_id)
     return db.execute(
