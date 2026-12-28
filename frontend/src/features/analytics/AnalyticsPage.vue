@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
 
             <el-table-column label="关联商品" min-width="220">
               <template #default="scope">
-                <div class="inline-actions">
+                <div style="display: flex; gap: 8px; align-items: center">
                   <el-select v-model="planProductSelection[scope.row.id]" clearable placeholder="选择商品" size="small" style="width: 160px">
                     <el-option v-for="product in productAnalyticsData?.items || []" :key="product.product_id" :label="product.product_name" :value="product.product_id" />
                   </el-select>
