@@ -263,6 +263,7 @@ def bind_discovered_store(
     else:
         store.store_name = payload.store_name
         store.status = "ACTIVE"
+        store.is_mock = login_account.is_mock
     store.login_account_id = login_account_id
     _commit(db)
     db.refresh(store)
