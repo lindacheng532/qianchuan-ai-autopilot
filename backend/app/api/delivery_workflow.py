@@ -81,6 +81,17 @@ def get_task(task_id: int, db: Session = Depends(get_db)):
         _handle(exc)
 
 
+@router.delete("/tasks/{task_id}")
+def delete_task(task_id: int, db: Session = Depends(get_db)):
+    try:
+        service.delete_task(db, task_id)
+        _commit(db)
+        return {"deleted": True}
+    except service.DeliveryWorkflowError as exc:
+        db.rollback()
+        _handle(exc)
+
+
 @router.get("/tasks/{task_id}/products")
 def list_task_products(task_id: int, db: Session = Depends(get_db)):
     try:
