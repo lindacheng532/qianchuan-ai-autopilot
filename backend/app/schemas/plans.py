@@ -12,6 +12,7 @@ class PlanOut(BaseModel):
     plan_id: str
     plan_name: str
     product_name: str
+    product_id: int | None = None
     status: str
     spend: Decimal
     revenue: Decimal
@@ -26,3 +27,7 @@ class MockPlanUpdate(BaseModel):
     roi: Decimal = Field(ge=0, max_digits=10, decimal_places=4)
     data_age_minutes: int = Field(ge=0, le=10080)
     status: str = Field(pattern="^(RUNNING|PAUSED)$")
+
+
+class PlanProductLinkUpdate(BaseModel):
+    product_id: int | None = Field(default=None, ge=1)
