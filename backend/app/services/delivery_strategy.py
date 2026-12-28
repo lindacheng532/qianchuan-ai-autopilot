@@ -267,5 +267,6 @@ def delete_strategy(db: Session, strategy_id: int) -> None:
     ).all()
     for product in products:
         db.delete(product)
+    db.flush()
     db.delete(row)
     db.flush()
