@@ -17,6 +17,7 @@ import PlansPage from './features/plans/PlansPage.vue'
 import OverviewPage from './features/overview/OverviewPage.vue'
 import ProductCenterPage from './features/products/ProductCenterPage.vue'
 import DeliveryCenterPage from './features/delivery/DeliveryCenterPage.vue'
+
 const apiStatus = ref('检测中')
 const loading = ref(false)
 const accounts = ref<Account[]>([])
@@ -46,6 +47,11 @@ function goTo(section: string) {
   activeSection.value = section
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
+
+function handleQuickAction(command: string) {
+  if (command === 'logs' || command === 'alerts') goTo(command)
+}
+
 onMounted(() => {
   loadDashboard()
 })
@@ -59,27 +65,44 @@ onMounted(() => {
         <nav class="main-nav">
           <button v-for="item in navigationItems" :key="item.id" :class="{active:activeSection===item.id}" @click="goTo(item.id)">{{ item.label }}</button>
         </nav>
-        <div class="top-actions"><span class="system-state"><i></i>{{ apiStatus }}</span><el-button class="refresh-button" text :loading="loading" @click="loadDashboard()">刷新</el-button></div>
+        <div class="top-actions">
+          <span class="system-state"><i></i>{{ apiStatus }}</span>
+          <el-button class="quick-action-button" text circle aria-label="异常告警" title="异常告警" @click="goTo('alerts')">
+            <el-icon><Bell /></el-icon>
+          </el-button>
+          <el-dropdown trigger="click" @command="handleQuickAction">
+            <button class="profile-trigger" type="button" aria-label="个人中心快捷入口">
+              <el-icon><User /></el-icon>
+              <span>个人中心</span>
+              <el-icon class="profile-chevron"><ArrowDown /></el-icon>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="logs">
+                  <el-icon><Document /></el-icon>
+                  操作日志
+                </el-dropdown-item>
+                <el-dropdown-item command="alerts">
+                  <el-icon><Bell /></el-icon>
+                  异常告警
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-button class="refresh-button" text :loading="loading" @click="loadDashboard()">刷新</el-button>
+        </div>
       </div>
     </header>
 
     <main v-loading="loading" class="main-content">
       <OverviewPage :accounts="accounts" :plans="plans" :alerts="alerts" :rules="rules" :active="activeSection === 'overview'" @refresh="loadDashboard(true)" />
       <ProductCenterPage :accounts="accounts" :active="activeSection === 'products'" />
-
       <DeliveryCenterPage :accounts="accounts" :active="activeSection === 'delivery'" />
       <AnalyticsPage :accounts="accounts" :active="activeSection === 'analytics'" />
-
       <PlansPage :accounts="accounts" :plans="plans" :active="activeSection === 'plans'" @refresh="loadDashboard(true)" />
-
       <RulesPage :rules="rules" :accounts="accounts" :plans="plans" :active="activeSection === 'rules'" @refresh="loadDashboard(true)" />
-
       <AlertCenterPage :alerts="alerts" :accounts="accounts" :active="activeSection === 'alerts'" @refresh="loadDashboard(true)" />
-
       <OperationLogsPage :accounts="accounts" :active="activeSection === 'logs'" />
     </main>
-
   </div>
-
 </template>
-
