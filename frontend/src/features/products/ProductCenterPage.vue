@@ -53,7 +53,7 @@ async function loadData() {
   loading.value = true
   try {
     const [productRows, storeRows] = await Promise.all([
-      getProducts({ limit: 200 }), getStores({ limit: 200 }),
+      getProducts({ limit: 200, linked_store_only: true }), getStores({ limit: 200 }),
     ])
     products.value = productRows
     stores.value = storeRows.filter(store => store.login_account_id !== null)
