@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import AccountProduct, AdvertiserAccount, Product
-from app.models.delivery import DeliveryAccountConfig, DeliveryStrategy, DeliveryStrategyProduct
+from app.models.delivery import DeliveryAccountConfig, DeliveryStrategy, DeliveryStrategyProduct, DeliveryTask
 
 
 class DeliveryStrategyError(Exception):
@@ -251,3 +251,21 @@ def remove_strategy_product(
         strategy.version += 1
     db.flush()
     return row
+
+
+def delete_strategy(db: Session, strategy_id: int) -> None:
+    row = get_strategy(db, strategy_id)
+    if row.status == "ACTIVE":
+        raise StrategyInvalidState("运行中的策略不能删除，请先暂停或归档策略")
+    existing_task_id = db.scalar(
+        select(DeliveryTask.id).where(DeliveryTask.strategy_id == strategy_id).limit(1)
+    )
+    if existing_task_id is not None:
+        raise StrategyConflict("该策略已有投放任务，不能删除；请保留策略并归档")
+    products = db.scalars(
+        select(DeliveryStrategyProduct).where(DeliveryStrategyProduct.strategy_id == strategy_id)
+    ).all()
+    for product in products:
+        db.delete(product)
+    db.delete(row)
+    db.flush()
