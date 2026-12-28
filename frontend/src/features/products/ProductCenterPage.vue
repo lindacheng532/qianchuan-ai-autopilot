@@ -17,6 +17,7 @@ const products = ref<Product[]>([])
 const stores = ref<Store[]>([])
 const search = ref('')
 const statusFilter = ref('ALL')
+const storeListings = ref<import('../../types/product').StoreProduct[]>([])
 const storeFilter = ref<number | undefined>()
 const detailVisible = ref(false)
 const costDialogVisible = ref(false)
@@ -36,8 +37,9 @@ const costForm = ref<ProductCostPayload>({
   effective_from: localDateTimeString(), change_reason: '',
 })
 const filteredProducts = computed(() => products.value.filter(product =>
-  (statusFilter.value === 'ALL' || product.status === statusFilter.value) &&
   (!storeFilter.value || productStoreIds.value.has(product.id)) &&
+  (statusFilter.value === 'ALL' || !storeFilter.value ||
+    storeListings.value.find(row => row.product_id === product.id)?.listing_status === statusFilter.value) &&
   (!search.value.trim() || [product.product_name, product.external_product_id, product.product_code, product.category]
     .some(value => value?.toLowerCase().includes(search.value.trim().toLowerCase()))),
 ))
@@ -63,15 +65,20 @@ async function loadData() {
 async function loadStoreProductIds(storeId: number) {
   try {
     const rows = await getStoreProducts(storeId)
+    storeListings.value = rows
     productStoreIds.value = new Set(rows.map(row => row.product_id))
   } catch {
     productStoreIds.value = new Set()
+    storeListings.value = []
   }
 }
 watch(() => props.active, active => { if (active) loadData() }, { immediate: true })
 watch(storeFilter, async value => {
   if (value) await loadStoreProductIds(value)
-  else productStoreIds.value = new Set()
+  else {
+    productStoreIds.value = new Set()
+    storeListings.value = []
+  }
 })
 
 async function openProductDetail(product: Product) {
@@ -136,6 +143,10 @@ async function removeAccountLink(accountId: number) {
     if (error !== 'cancel') ElMessage.error(getErrorMessage(error, '解除关联失败'))
   }
 }
+function listingStatusForProduct(productId: number) {
+  if (!storeFilter.value) return null
+  return storeListings.value.find(row => row.product_id === productId)?.listing_status || null
+}
 function money(value: string | number | null | undefined) {
   return Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
@@ -150,7 +161,7 @@ function dateText(value: string | null | undefined) {
       <div>
         <div class="eyebrow">PRODUCT OPERATIONS</div>
         <h2>商品管理</h2>
-        <p>商品信息和上下架状态来自已绑定店铺的同步结果；本页面维护成本及广告账户关联。</p>
+        <p>商品信息来自店铺同步；选择具体店铺后查看该店铺的上下架状态。本页面维护成本及广告账户关联。</p>
       </div>
       <div class="product-heading-actions">
         <span class="section-count">{{ products.length }} 个同步商品 · {{ stores.length }} 个已绑定店铺</span>
@@ -163,7 +174,7 @@ function dateText(value: string | null | undefined) {
       <el-select v-model="storeFilter" clearable placeholder="全部店铺" class="product-filter-select">
         <el-option v-for="store in stores" :key="store.id" :label="store.store_name" :value="store.id" />
       </el-select>
-      <el-segmented v-model="statusFilter" :options="[{ label: '全部状态', value: 'ALL' }, { label: '抖音在售', value: 'ACTIVE' }, { label: '抖音已下架', value: 'INACTIVE' }]" />
+      <el-segmented v-model="statusFilter" :disabled="!storeFilter" :options="[{ label: '全部状态', value: 'ALL' }, { label: '店铺在售', value: 'ACTIVE' }, { label: '店铺已下架', value: 'INACTIVE' }]" />
     </div>
     <div class="table-card product-table-card">
       <el-table class="data-table" :data="filteredProducts" height="540" stripe empty-text="暂无商品，请先在店铺管理中绑定店铺并同步商品">
@@ -173,8 +184,12 @@ function dateText(value: string | null | undefined) {
         <el-table-column label="商品编码 / 类目" min-width="160">
           <template #default="scope"><div class="plan-cell"><strong>{{ scope.row.product_code || '—' }}</strong><span>{{ scope.row.category || '未分类' }}</span></div></template>
         </el-table-column>
-        <el-table-column label="平台状态" width="115">
-          <template #default="scope"><el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'" effect="plain">{{ scope.row.status === 'ACTIVE' ? '抖音在售' : '抖音已下架' }}</el-tag></template>
+        <el-table-column label="店铺上下架" width="125">
+          <template #default="scope">
+            <el-tag v-if="listingStatusForProduct(scope.row.id) === 'ACTIVE'" type="success" effect="plain">店铺在售</el-tag>
+            <el-tag v-else-if="listingStatusForProduct(scope.row.id) === 'INACTIVE'" type="info" effect="plain">店铺已下架</el-tag>
+            <span v-else class="product-muted">选择店铺查看</span>
+          </template>
         </el-table-column>
         <el-table-column label="数据来源" width="100">
           <template #default="scope"><el-tag :type="scope.row.is_mock ? 'warning' : 'success'" effect="plain">{{ scope.row.is_mock ? 'Mock' : '真实数据' }}</el-tag></template>
@@ -193,7 +208,9 @@ function dateText(value: string | null | undefined) {
       <div class="product-detail-meta">
         <span>{{ selectedProduct.external_product_id }}</span>
         <el-tag :type="selectedProduct.is_mock ? 'warning' : 'success'">{{ selectedProduct.is_mock ? 'Mock 数据' : '真实数据' }}</el-tag>
-        <el-tag :type="selectedProduct.status === 'ACTIVE' ? 'success' : 'info'">{{ selectedProduct.status === 'ACTIVE' ? '抖音在售' : '抖音已下架' }}</el-tag>
+        <el-tag v-if="listingStatusForProduct(selectedProduct.id) === 'ACTIVE'" type="success">店铺在售</el-tag>
+        <el-tag v-else-if="listingStatusForProduct(selectedProduct.id) === 'INACTIVE'" type="info">店铺已下架</el-tag>
+        <span v-else class="product-muted">选择店铺查看上下架状态</span>
       </div>
       <div class="product-detail-section">
         <div class="product-subheading"><div><h3>成本版本</h3><p>按生效时间保留历史记录，不覆盖旧成本。</p></div><el-button type="primary" size="small" @click="openCostDialog">新增成本版本</el-button></div>
@@ -246,6 +263,7 @@ function dateText(value: string | null | undefined) {
 .product-search { width:min(360px,100%); }
 .product-filter-select { width:190px; }
 .product-table-card { height:570px; padding:14px; }
+.product-muted { color:#9298a3; font-size:11px; }
 .product-footnote { margin:13px 3px 0; color:#9298a3; font-size:11px; line-height:1.6; }
 .product-detail-meta { display:flex; align-items:center; gap:12px; margin-bottom:24px; color:#8b93a1; font-size:12px; }
 .product-detail-section { margin-bottom:30px; }
