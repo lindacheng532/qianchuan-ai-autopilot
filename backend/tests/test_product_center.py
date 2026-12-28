@@ -15,7 +15,7 @@ from app.api.products import (
     unlink_store_product,
     update_product,
 )
-from app.models import AccountProduct, Product, ProductCost
+from app.models import AccountProduct, Product, ProductCost, QianchuanLoginAccount
 from app.schemas.products import (
     ProductCostCreate,
     ProductCreate,
@@ -41,6 +41,20 @@ def _create_store(db_session, external_id="STORE-API-001"):
         ),
         db_session,
     )
+
+
+def _bind_store_to_login_account(db_session, store):
+    login_account = QianchuanLoginAccount(
+        platform="QIANCHUAN",
+        login_name=f"login-{store.external_store_id}@example.com",
+        display_name="测试登录账号",
+        is_mock=True,
+    )
+    db_session.add(login_account)
+    db_session.flush()
+    store.login_account_id = login_account.id
+    db_session.flush()
+    return login_account
 
 
 def _create_product(db_session, external_id="PRODUCT-API-001"):
@@ -211,6 +225,7 @@ def test_direct_service_overlap_error_is_domain_conflict(db_session):
 
 def test_mock_store_product_sync_imports_products_and_updates_listing_status(db_session):
     store = _create_store(db_session)
+    _bind_store_to_login_account(db_session, store)
 
     first_sync = sync_mock_store_products(db_session, store.id)
     assert len(first_sync) == 2
@@ -226,6 +241,7 @@ def test_mock_store_product_sync_imports_products_and_updates_listing_status(db_
 
 def test_real_store_product_sync_is_not_faked(db_session):
     store = _create_store(db_session, external_id="STORE-REAL-001")
+    _bind_store_to_login_account(db_session, store)
     store.is_mock = False
     db_session.flush()
 
