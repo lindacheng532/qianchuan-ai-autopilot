@@ -166,3 +166,59 @@ def test_product_analytics_does_not_invent_sales_metrics_or_include_unlinked_pro
     assert result["items"] == []
     assert result["summary"]["product_count"] == 0
     assert result["sales_metrics_available"] is False
+
+def test_plan_can_be_linked_to_product_owned_by_same_advertiser_account(db_session, account, plan):
+    from app.api.plans import link_plan_product
+    from app.schemas.plans import PlanProductLinkUpdate
+    from app.models import AccountProduct, Product
+
+    product = Product(
+        platform="QIANCHUAN",
+        external_product_id="PRODUCT-PLAN-LINK",
+        product_name="计划关联测试商品",
+        status="ACTIVE",
+        is_mock=True,
+    )
+    db_session.add(product)
+    db_session.flush()
+    db_session.add(AccountProduct(
+        account_id=account.id,
+        product_id=product.id,
+        status="ACTIVE",
+    ))
+    db_session.flush()
+
+    result = link_plan_product(
+        plan_record_id=plan.id,
+        payload=PlanProductLinkUpdate(product_id=product.id),
+        db=db_session,
+    )
+
+    assert result.product_id == product.id
+
+
+def test_plan_product_link_rejects_product_not_associated_with_plan_account(db_session, account, plan):
+    from fastapi import HTTPException
+    import pytest
+    from app.api.plans import link_plan_product
+    from app.schemas.plans import PlanProductLinkUpdate
+    from app.models import Product
+
+    product = Product(
+        platform="QIANCHUAN",
+        external_product_id="PRODUCT-PLAN-LINK-INVALID",
+        product_name="未关联账户商品",
+        status="ACTIVE",
+        is_mock=True,
+    )
+    db_session.add(product)
+    db_session.flush()
+
+    with pytest.raises(HTTPException) as exc:
+        link_plan_product(
+            plan_record_id=plan.id,
+            payload=PlanProductLinkUpdate(product_id=product.id),
+            db=db_session,
+        )
+
+    assert exc.value.status_code == 422
