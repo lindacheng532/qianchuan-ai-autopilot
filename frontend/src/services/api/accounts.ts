@@ -16,6 +16,15 @@ export type LoginAccount = {
   is_mock: boolean
 }
 
+export type DiscoveredStore = {
+  external_store_id: string
+  store_name: string
+  platform: string
+  status: string
+  is_mock: boolean
+  already_bound: boolean
+}
+
 export type AccountStore = {
   id: number
   external_store_id: string
@@ -85,4 +94,14 @@ export async function linkLoginAccountStore(loginAccountId: number, storeId: num
 
 export async function unlinkLoginAccountStore(loginAccountId: number, storeId: number): Promise<void> {
   await http.delete(`/api/v1/accounts/login-accounts/${loginAccountId}/stores/${storeId}`)
+}
+
+export async function getAvailableStores(loginAccountId: number): Promise<DiscoveredStore[]> {
+  return (await http.get<DiscoveredStore[]>(`/api/v1/accounts/login-accounts/${loginAccountId}/available-stores`)).data
+}
+
+export async function bindDiscoveredStore(loginAccountId: number, payload: {
+  external_store_id: string; store_name: string
+}): Promise<AccountStore> {
+  return (await http.post<AccountStore>(`/api/v1/accounts/login-accounts/${loginAccountId}/stores/bind`, payload)).data
 }
