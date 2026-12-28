@@ -136,6 +136,7 @@ class AvailableStoreOut(BaseModel):
     status: str = "ACTIVE"
     is_mock: bool = True
     already_bound: bool = False
+    bound_elsewhere: bool = False
 
 
 class StoreBindRequest(BaseModel):
