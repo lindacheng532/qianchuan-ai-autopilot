@@ -68,22 +68,20 @@ onMounted(() => {
         <div class="top-actions">
           <span class="system-state"><i></i>{{ apiStatus }}</span>
           <el-button class="quick-action-button" text circle aria-label="异常告警" title="异常告警" @click="goTo('alerts')">
-            <el-icon><Bell /></el-icon>
+            <span class="quick-action-glyph">!</span>
           </el-button>
           <el-dropdown trigger="click" @command="handleQuickAction">
             <button class="profile-trigger" type="button" aria-label="个人中心快捷入口">
-              <el-icon><User /></el-icon>
+              <span class="profile-glyph">◉</span>
               <span>个人中心</span>
-              <el-icon class="profile-chevron"><ArrowDown /></el-icon>
+              <span class="profile-chevron">⌄</span>
             </button>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="logs">
-                  <el-icon><Document /></el-icon>
                   操作日志
                 </el-dropdown-item>
                 <el-dropdown-item command="alerts">
-                  <el-icon><Bell /></el-icon>
                   异常告警
                 </el-dropdown-item>
               </el-dropdown-menu>
