@@ -167,13 +167,14 @@ def list_products(
     status: str | None = None,
     store_id: int | None = Query(default=None, ge=1),
     account_id: int | None = Query(default=None, ge=1),
+    linked_store_only: bool = False,
     search: str | None = None,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
     return service.list_products(
-        db, platform, status, store_id, account_id, search, offset, limit
+        db, platform, status, store_id, account_id, search, offset, limit, linked_store_only
     )
 
 
