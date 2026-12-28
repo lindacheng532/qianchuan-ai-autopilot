@@ -119,15 +119,17 @@ def test_discovered_store_cannot_be_bound_to_two_login_accounts(db_session):
         LoginAccountCreate(login_name="second@example.com", display_name="第二账号"),
         db_session,
     )
-    candidate = list_available_login_account_stores(first.id, db_session)[0]
-    bind_discovered_store(
-        first.id,
-        StoreBindRequest(
+    candidate = list_available_login_account_stores(second.id, db_session)[0]
+    occupied_store = create_store(
+        StoreCreate(
             external_store_id=candidate["external_store_id"],
             store_name=candidate["store_name"],
+            is_mock=True,
         ),
         db_session,
     )
+    occupied_store.login_account_id = first.id
+    db_session.flush()
 
     with pytest.raises(HTTPException) as exc:
         bind_discovered_store(
