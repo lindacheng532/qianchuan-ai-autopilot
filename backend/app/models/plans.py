@@ -10,14 +10,22 @@ from app.db.base import Base
 
 class AdPlan(Base):
     __tablename__ = "ad_plan"
-    __table_args__ = (\n        UniqueConstraint("account_id", "plan_id", name="uq_account_plan"),\n        UniqueConstraint("delivery_execution_id", "product_id", name="uq_ad_plan_execution_product"),\n        Index("ix_ad_plan_product_id", "product_id"),\n        Index("ix_ad_plan_delivery_task_id", "delivery_task_id"),\n    )
+    __table_args__ = (
+        UniqueConstraint("account_id", "plan_id", name="uq_account_plan"),
+        UniqueConstraint("delivery_execution_id", "product_id", name="uq_ad_plan_execution_product"),
+        Index("ix_ad_plan_product_id", "product_id"),
+        Index("ix_ad_plan_delivery_task_id", "delivery_task_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("advertiser_account.id"), index=True)
     plan_id: Mapped[str] = mapped_column(String(64), index=True)
     plan_name: Mapped[str] = mapped_column(String(200))
     product_name: Mapped[str] = mapped_column(String(200), default="")
-    product_id: Mapped[int | None] = mapped_column(ForeignKey("product.id", name="fk_ad_plan_product_id_product"), nullable=True)\n    delivery_task_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_task.id"), nullable=True)\n    delivery_execution_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_execution_record.id"), nullable=True)\n    daily_budget: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("product.id", name="fk_ad_plan_product_id_product"), nullable=True)
+    delivery_task_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_task.id"), nullable=True)
+    delivery_execution_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_execution_record.id"), nullable=True)
+    daily_budget: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="RUNNING")
     spend: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
     revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
