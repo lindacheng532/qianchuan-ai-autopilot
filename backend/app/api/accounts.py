@@ -198,9 +198,10 @@ def list_available_login_account_stores(
     existing = {
         row.external_store_id: row
         for row in db.scalars(
-            select(Store).where(Store.external_store_id.in_(
-                [item["external_store_id"] for item in candidates]
-            ))
+            select(Store).where(
+                Store.platform == login_account.platform,
+                Store.external_store_id.in_([item["external_store_id"] for item in candidates]),
+            )
         ).all()
     }
     return [
