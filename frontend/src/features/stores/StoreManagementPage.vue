@@ -55,12 +55,19 @@ async function bindStore(store: DiscoveredStore) {
   if (!selectedLoginAccount.value) return
   saving.value = true
   try {
-    await bindDiscoveredStore(selectedLoginAccount.value.id, {
+    const boundStore = await bindDiscoveredStore(selectedLoginAccount.value.id, {
       external_store_id: store.external_store_id,
       store_name: store.store_name,
     })
-    ElMessage.success(store.is_mock ? 'Mock 店铺已绑定' : '店铺已绑定')
     await loadData()
+    try {
+      const syncedProducts = await syncStoreProducts(boundStore.id)
+      ElMessage.success(store.is_mock
+        ? `Mock 店铺已绑定，并同步了 ${syncedProducts.length} 条演示商品`
+        : `店铺已绑定，并同步了 ${syncedProducts.length} 条商品`)
+    } catch (syncError) {
+      ElMessage.warning(`店铺已绑定，但商品同步失败：${getErrorMessage(syncError, '请稍后重试')}`)
+    }
     discoveredStores.value = await getAvailableStores(selectedLoginAccount.value.id)
   } catch (error) {
     ElMessage.error(getErrorMessage(error, '绑定店铺失败'))
