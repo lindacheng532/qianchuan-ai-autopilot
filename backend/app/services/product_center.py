@@ -124,79 +124,124 @@ def update_product(db: Session, product_id: int, values: dict) -> Product:
     return row
 
 
-def sync_mock_store_products(db: Session, store_id: int) -> list[tuple[StoreProduct, Product]]:
-    """Synchronize clearly-marked demo products for a Mock store.
+def sync_store_products(
+    db: Session,
+    store_id: int,
+    source_products: list[dict],
+    *,
+    is_mock: bool,
+) -> list[tuple[StoreProduct, Product]]:
+    """Idempotently apply a complete product-list snapshot from a store.
 
-    The real Douyin product-list API is intentionally not simulated for non-Mock stores.
+    Product identity is platform + external product ID. Listing state belongs to
+    the store-product relation, because the same product may have different
+    listing states in different stores.
     """
     store = get_store(db, store_id)
     if store.login_account_id is None:
         raise InvalidResourceState("请先将店铺绑定到千川登录账号")
     if store.status != "ACTIVE":
         raise InvalidResourceState("停用店铺不能同步商品")
-    if not store.is_mock:
-        raise InvalidResourceState("真实店铺商品同步接口尚未接入，当前不会伪造平台数据")
+    if not is_mock and store.is_mock:
+        raise InvalidResourceState("Mock 店铺不能写入真实平台商品数据")
 
-    source_products = [
-        {
-            "external_product_id": f"MOCK-{store.id}-PRODUCT-001",
-            "product_name": f"{store.store_name} · 模拟商品 001",
-            "category": "演示商品",
-            "status": "ACTIVE",
-        },
-        {
-            "external_product_id": f"MOCK-{store.id}-PRODUCT-002",
-            "product_name": f"{store.store_name} · 模拟商品 002",
-            "category": "演示商品",
-            "status": "INACTIVE",
-        },
-    ]
+    normalized: dict[str, dict] = {}
     for source in source_products:
+        external_id = str(source.get("external_product_id") or "").strip()
+        name = str(source.get("product_name") or "").strip()
+        listing_status = str(source.get("listing_status") or "").upper()
+        if not external_id or not name:
+            raise InvalidResourceState("平台商品数据缺少商品 ID 或商品名称")
+        if listing_status not in {"ACTIVE", "INACTIVE"}:
+            raise InvalidResourceState(f"商品 {external_id} 的上下架状态无效")
+        if external_id in normalized:
+            raise ResourceConflict(f"本次同步包含重复商品 ID：{external_id}")
+        normalized[external_id] = {**source, "external_product_id": external_id,
+                                   "product_name": name, "listing_status": listing_status}
+
+    now = datetime.utcnow()
+    existing_links = list(db.scalars(
+        select(StoreProduct).where(StoreProduct.store_id == store.id)
+    ).all())
+    links_by_product = {row.product_id: row for row in existing_links}
+    synced: list[tuple[StoreProduct, Product]] = []
+    seen_product_ids: set[int] = set()
+
+    for source in normalized.values():
         product = db.scalar(select(Product).where(
             Product.platform == store.platform,
             Product.external_product_id == source["external_product_id"],
-        ))
+        ).with_for_update())
         if product is None:
             product = Product(
                 platform=store.platform,
                 external_product_id=source["external_product_id"],
                 product_name=source["product_name"],
-                category=source["category"],
+                category=source.get("category"),
+                cover_image_url=source.get("cover_image_url"),
                 status="ACTIVE",
-                is_mock=True,
+                is_mock=is_mock,
             )
             db.add(product)
             db.flush()
         else:
             product.product_name = source["product_name"]
-            product.category = source["category"]
-            product.is_mock = True
+            product.category = source.get("category")
+            product.cover_image_url = source.get("cover_image_url")
+            product.is_mock = is_mock
 
-        link = db.scalar(select(StoreProduct).where(
-            StoreProduct.store_id == store.id,
-            StoreProduct.product_id == product.id,
-        ))
+        link = links_by_product.get(product.id)
         if link is None:
             link = StoreProduct(
                 store_id=store.id,
                 product_id=product.id,
-                external_listing_id=source["external_product_id"],
-                listing_status=source["status"],
-                listed_at=datetime.utcnow() if source["status"] == "ACTIVE" else None,
-                unlisted_at=datetime.utcnow() if source["status"] != "ACTIVE" else None,
+                external_listing_id=source["external_listing_id"] or source["external_product_id"],
+                listing_status=source["listing_status"],
+                listed_at=now if source["listing_status"] == "ACTIVE" else None,
+                unlisted_at=now if source["listing_status"] == "INACTIVE" else None,
             )
             db.add(link)
         else:
             previous_status = link.listing_status
-            link.external_listing_id = source["external_product_id"]
-            if previous_status != source["status"]:
-                link.listed_at = datetime.utcnow() if source["status"] == "ACTIVE" else link.listed_at
-                link.unlisted_at = datetime.utcnow() if source["status"] != "ACTIVE" else None
-            link.listing_status = source["status"]
+            link.external_listing_id = source["external_listing_id"] or source["external_product_id"]
+            if previous_status != source["listing_status"]:
+                link.listed_at = now if source["listing_status"] == "ACTIVE" else link.listed_at
+                link.unlisted_at = now if source["listing_status"] == "INACTIVE" else None
+            link.listing_status = source["listing_status"]
+        seen_product_ids.add(product.id)
+        synced.append((link, product))
+
+    # A complete platform snapshot is authoritative for this store. Products
+    # omitted from it are no longer listed here; history and cost data remain.
+    for link in existing_links:
+        if link.product_id not in seen_product_ids and link.listing_status == "ACTIVE":
+            link.listing_status = "INACTIVE"
+            link.unlisted_at = now
 
     db.flush()
-    return list_store_products(db, store_id)
+    return synced
 
+
+def sync_mock_store_products(db: Session, store_id: int) -> list[tuple[StoreProduct, Product]]:
+    """Synchronize clearly-marked demo products for a Mock store."""
+    store = get_store(db, store_id)
+    if not store.is_mock:
+        raise InvalidResourceState("真实店铺商品同步接口尚未接入，当前不会伪造平台数据")
+    source_products = [
+        {
+            "external_product_id": f"MOCK-{store.id}-PRODUCT-001",
+            "product_name": f"{store.store_name} · 模拟商品 001",
+            "category": "演示商品",
+            "listing_status": "ACTIVE",
+        },
+        {
+            "external_product_id": f"MOCK-{store.id}-PRODUCT-002",
+            "product_name": f"{store.store_name} · 模拟商品 002",
+            "category": "演示商品",
+            "listing_status": "INACTIVE",
+        },
+    ]
+    return sync_store_products(db, store_id, source_products, is_mock=True)
 
 def list_store_products(db: Session, store_id: int):
     get_store(db, store_id)
