@@ -54,3 +54,8 @@ export async function getDeliveryAccountConfig(accountId: number) {
     `/api/v1/delivery/accounts/${accountId}/config`,
   )).data
 }
+
+
+export async function deleteDeliveryStrategy(id: number) {
+  return (await http.delete<{ deleted: boolean }>(`/api/v1/delivery/strategies/${id}`)).data
+}
