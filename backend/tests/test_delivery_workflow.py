@@ -92,12 +92,18 @@ def test_manual_mode_requires_human_decision(db_session, account):
     task = _create_task(db_session, strategy)
     assert workflow.list_decisions(db_session, task.id) == []
 
+    plan_before = workflow.get_budget_plan(db_session, task.id)
+    budget_before = (plan_before.total_budget, plan_before.daily_budget)
     decision = workflow.create_human_decision(db_session, task.id, {
-        "decision_type": "START", "recommendation": {"action": "START"},
-        "reasoning": "人工确认",
+        "reasoning": "人工确认当前预算计划和商品分配符合投放要求",
     })
     assert decision.decision_source == "HUMAN"
+    assert decision.decision_type == "START"
     assert decision.status == "APPROVED"
+    assert decision.recommendation["total_budget"] == "1000.00"
+    assert decision.recommendation["daily_budget"] == "500.00"
+    assert len(decision.recommendation["product_allocations"]) == 1
+    assert (plan_before.total_budget, plan_before.daily_budget) == budget_before
     execution = workflow.execute_decision(db_session, decision.id, "test-idempotency-0003")
     assert execution.status == "SUCCEEDED"
 

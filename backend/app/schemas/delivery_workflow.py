@@ -107,9 +107,6 @@ class DecisionReview(BaseModel):
 
 
 class HumanDecisionCreate(BaseModel):
-    decision_type: Literal["START"] = "START"
-    total_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
-    daily_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
     reasoning: str = Field(min_length=1, max_length=1000)
 
 

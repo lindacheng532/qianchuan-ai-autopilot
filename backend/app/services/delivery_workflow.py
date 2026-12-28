@@ -227,6 +227,14 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
     decision = None
     if strategy.decision_mode in {"AI_AUTO", "AI_ASSISTED"}:
         status = "APPROVED" if strategy.decision_mode == "AI_AUTO" else "PENDING_REVIEW"
+        allocation_snapshot = [
+            {
+                "task_product_id": task_product.id,
+                "product_name": task_product.product_name_snapshot,
+                "allocated_budget": str(amount),
+            }
+            for (task_product, _), amount in zip(task_products, allocations)
+        ]
         decision = DeliveryDecision(
             task_id=task.id, decision_type="START", decision_source="AI",
             status=status,
@@ -234,6 +242,7 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
                 "action": "START", "daily_budget": str(daily),
                 "total_budget": str(total), "allocation_mode": plan.allocation_mode,
                 "product_count": len(task_products),
+                "product_allocations": allocation_snapshot,
             },
             reasoning="基于策略配置、有效商品和预算边界生成的规则型模拟建议。",
             metrics_snapshot={"is_mock": True, "strategy_version": strategy.version},
@@ -376,28 +385,53 @@ def create_human_decision(db: Session, task_id: int, values: dict):
     if db.scalar(select(DeliveryDecision).where(DeliveryDecision.task_id == task_id)) is not None:
         raise WorkflowConflict("该任务已有决策记录，不能重复制定人工决策")
 
+    # A human decision confirms the existing task plan; it must not create
+    # a second budget-editing entry point.
     plan = get_budget_plan(db, task_id)
-    total = _money(values["total_budget"])
-    daily = _money(values["daily_budget"])
-    update_budget_plan(db, task_id, {
-        "total_budget": total,
-        "daily_budget": daily,
-        "reason": "人工决策预算设定",
-    })
+    strategy = db.get(DeliveryStrategy, task.strategy_id)
+    if strategy is None:
+        raise WorkflowNotFound("关联策略不存在")
+    account_config = get_account_config(db, task.account_id)
+    total = _money(plan.total_budget)
+    daily = _money(plan.daily_budget)
+    configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
+    if total > account_config.total_budget_limit:
+        raise WorkflowInvalid("任务总预算超过账户上限")
+    if daily > account_config.daily_budget_limit:
+        raise WorkflowInvalid("任务每日预算超过账户上限")
+    if daily > configured_daily:
+        raise WorkflowInvalid(f"每日预算不能超过策略预算上限 ¥{configured_daily}")
+    if total < daily:
+        raise WorkflowInvalid("任务总预算不能低于每日预算")
+
     allocations = list_allocations(db, task_id)
     allocated = sum((item.allocated_budget for item in allocations), Decimal("0.00"))
     if allocated > total:
-        raise WorkflowInvalid("当前商品预算分配总额超过人工设定的任务总预算")
+        raise WorkflowInvalid("商品预算分配总额超过任务总预算")
+    if any(item.allocated_budget > account_config.product_budget_limit for item in allocations):
+        raise WorkflowInvalid("单商品预算超过账户上限")
+    if plan.allocation_mode == "MANUAL" and allocated <= 0:
+        raise WorkflowInvalid("请先完成商品预算分配，再制定人工决策")
 
+    task_products = {item.id: item for item in list_task_products(db, task_id)}
+    allocation_snapshot = [
+        {
+            "task_product_id": item.task_product_id,
+            "product_name": task_products[item.task_product_id].product_name_snapshot,
+            "allocated_budget": str(item.allocated_budget),
+        }
+        for item in allocations
+    ]
     row = DeliveryDecision(
-        task_id=task.id, decision_type=values["decision_type"],
+        task_id=task.id, decision_type="START",
         decision_source="HUMAN", status="APPROVED",
         recommendation={
-            "action": values["decision_type"],
+            "action": "START",
             "total_budget": str(total),
             "daily_budget": str(daily),
             "allocation_mode": plan.allocation_mode,
             "product_count": len(allocations),
+            "product_allocations": allocation_snapshot,
         },
         reasoning=values["reasoning"].strip(),
         metrics_snapshot={"is_mock": True, "manually_defined": True},

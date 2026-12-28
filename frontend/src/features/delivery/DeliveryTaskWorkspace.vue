@@ -38,7 +38,7 @@ const allocationMode = ref<'MANUAL' | 'PRIORITY' | 'AI_OPTIMIZED'>('PRIORITY')
 const allocationReason = ref('人工预算分配调整')
 const humanDecisionDialog = ref(false)
 const humanDecisionSaving = ref(false)
-const humanDecisionForm = ref({ action: 'START', total_budget: 500, daily_budget: 500, reasoning: '' })
+const humanDecisionForm = ref({ reasoning: '' })
 
 const selectedTask = computed(() => tasks.value.find(item => item.id === selectedTaskId.value) || null)
 const selectedAccountId = computed(() => props.strategies.find(item => item.id === strategyId.value)?.account_id ?? null)
@@ -128,12 +128,7 @@ async function createTask() {
 
 function openHumanDecisionDialog() {
   if (!selectedTaskId.value || !budgetPlan.value) return
-  humanDecisionForm.value = {
-    action: 'START',
-    total_budget: Number(budgetPlan.value.total_budget),
-    daily_budget: Number(budgetPlan.value.daily_budget),
-    reasoning: '',
-  }
+  humanDecisionForm.value = { reasoning: '' }
   humanDecisionDialog.value = true
 }
 
@@ -146,9 +141,6 @@ async function createHumanDecision() {
   humanDecisionSaving.value = true
   try {
     await http.post(`/api/v1/delivery/tasks/${selectedTaskId.value}/decisions/manual`, {
-      decision_type: humanDecisionForm.value.action,
-      total_budget: humanDecisionForm.value.total_budget,
-      daily_budget: humanDecisionForm.value.daily_budget,
       reasoning: humanDecisionForm.value.reasoning.trim(),
     })
     humanDecisionDialog.value = false
@@ -305,27 +297,27 @@ watch(() => props.strategies, rows => {
         <el-empty v-else description="选择任务查看预算、决策与执行记录" :image-size="65" />
       </div>
     </div>
-    <el-dialog v-model="humanDecisionDialog" title="制定人工投放决策" width="520px" append-to-body>
+    <el-dialog v-model="humanDecisionDialog" title="确认人工投放方案" width="560px" append-to-body>
       <el-form label-position="top">
-        <el-form-item label="决策动作">
-          <el-select v-model="humanDecisionForm.action" style="width:100%">
-            <el-option label="启动投放" value="START" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="任务总预算（元）">
-          <el-input-number v-model="humanDecisionForm.total_budget" :min="1" :precision="2" :max="accountConfig?.total_budget_limit" style="width:100%" />
-        </el-form-item>
-        <el-form-item label="每日预算（元）">
-          <el-input-number v-model="humanDecisionForm.daily_budget" :min="1" :precision="2" :max="accountConfig?.daily_budget_limit" style="width:100%" />
-        </el-form-item>
+        <el-alert title="本次决策将确认当前任务预算计划，不会在此处修改预算。" type="info" :closable="false" />
+        <div v-if="budgetPlan" class="human-decision-plan">
+          <div><span>任务总预算</span><strong>¥{{ Number(budgetPlan.total_budget).toFixed(2) }}</strong></div>
+          <div><span>每日预算</span><strong>¥{{ Number(budgetPlan.daily_budget).toFixed(2) }}</strong></div>
+          <div><span>预算分配方式</span><strong>{{ budgetPlan.allocation_mode }}</strong></div>
+          <div><span>参与商品</span><strong>{{ allocations.length }} 个</strong></div>
+          <div v-for="row in allocations" :key="row.id" class="human-decision-allocation">
+            <span>{{ taskProductName(row.task_product_id) }}</span>
+            <strong>¥{{ Number(row.allocated_budget).toFixed(2) }}</strong>
+          </div>
+        </div>
         <el-form-item label="人工决策说明" required>
-          <el-input v-model="humanDecisionForm.reasoning" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="说明本次人工决策的依据和投放安排" />
+          <el-input v-model="humanDecisionForm.reasoning" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="说明确认该投放方案的依据和执行安排" />
         </el-form-item>
-        <el-alert title="提交后将保存为已确认的人工决策；执行仍需单独点击“模拟执行”，不会调用千川接口。" type="info" :closable="false" />
+        <el-alert title="提交后保存为已确认的人工决策；执行仍需单独点击“模拟执行”，不会调用千川接口。" type="warning" :closable="false" />
       </el-form>
       <template #footer>
         <el-button @click="humanDecisionDialog = false">取消</el-button>
-        <el-button type="primary" :loading="humanDecisionSaving" @click="createHumanDecision">提交人工决策</el-button>
+        <el-button type="primary" :loading="humanDecisionSaving" @click="createHumanDecision">确认人工决策</el-button>
       </template>
     </el-dialog>
   </section>
@@ -352,5 +344,9 @@ watch(() => props.strategies, rows => {
 .allocation-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f1f4;font-size:10px;color:#657084}.allocation-cost{display:block;margin-top:3px;color:#98a1af;font-size:9px}
 .allocation-save{display:flex;gap:8px;margin-top:10px}
 .execution-row{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:8px 0;border-bottom:1px solid #f0f1f4;font-size:10px;color:#657084}.execution-row strong{color:#344054}
+.human-decision-plan{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;padding:14px;border:1px solid #e8edf4;border-radius:10px;background:#f8fafc}
+.human-decision-plan>div{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#667085}
+.human-decision-plan strong{color:#344054}
+.human-decision-plan .human-decision-allocation{grid-column:1/-1;padding-top:8px;border-top:1px solid #e8edf4}
 @media(max-width:760px){.task-content-grid{grid-template-columns:1fr}.task-workspace{padding:14px}.task-heading{flex-direction:column}.task-create-row>*{max-width:100%}}
 </style>
