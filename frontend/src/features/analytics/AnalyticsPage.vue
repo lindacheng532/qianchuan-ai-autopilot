@@ -14,7 +14,6 @@ const props = defineProps<{
 
 const analyticsLoading = ref(false)
 const analyticsData = ref<AnalyticsData | null>(null)
-const productAnalyticsLoading = ref(false)
 const productAnalyticsData = ref<ProductAnalyticsData | null>(null)
 const analyticsAccountFilter = ref<number | null>(null)
 const analyticsStatusFilter = ref('ALL')
@@ -38,7 +37,7 @@ async function loadAnalytics() {
     const filters = { account_id: analyticsAccountFilter.value ?? undefined }
     const [planData, productData] = await Promise.all([
       getPlanAnalytics({ ...filters, status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value }),
-      getProductAnalytics(filters),
+      getProductAnalytics({ ...filters, status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value }),
     ])
     analyticsData.value = planData
     productAnalyticsData.value = productData
@@ -219,7 +218,7 @@ onBeforeUnmount(() => {
                 <template #default="scope">{{ scope.row.platform_commission_rate == null ? '—' : (Number(scope.row.platform_commission_rate) * 100).toFixed(2) + '%' }}</template>
               </el-table-column>
               <el-table-column label="数据来源" width="100">
-                <template #default="scope"><el-tag :type="scope.row.is_mock || scope.row.has_mock_data ? 'warning' : 'success'" effect="light">{{ scope.row.is_mock || scope.row.has_mock_data ? 'Mock' : '平台数据' }}</el-tag></template>
+                <template #default="scope"><el-tag :type="scope.row.is_mock || scope.row.has_mock_data ? 'warning' : 'success'" effect="light">{{ scope.row.is_mock ? 'Mock商品' : scope.row.has_mock_data ? '含Mock' : '平台商品' }}</el-tag></template>
               </el-table-column>
             </el-table>
           </div>
