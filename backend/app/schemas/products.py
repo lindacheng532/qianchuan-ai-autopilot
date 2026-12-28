@@ -57,6 +57,7 @@ class StoreOut(BaseModel):
     store_name: str
     status: str
     is_mock: bool
+    login_account_id: int | None = None
     created_at: datetime
     updated_at: datetime
 
