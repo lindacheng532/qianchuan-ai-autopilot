@@ -1,7 +1,7 @@
 """Product-center persistence models.
 
-Product identity is platform-scoped. Stores own products; advertising accounts
-may promote the same product independently through account_product.
+Product identity is platform-scoped. Stores belong to a Qianchuan login account;
+advertising accounts may promote the same product independently through account_product.
 """
 from datetime import datetime
 from decimal import Decimal
@@ -19,12 +19,14 @@ class Store(Base):
     __tablename__ = "store"
     __table_args__ = (
         UniqueConstraint("platform", "external_store_id", name="uq_store_platform_external"),
+        Index("ix_store_login_account_id", "login_account_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     platform: Mapped[str] = mapped_column(String(32), default="QIANCHUAN")
     external_store_id: Mapped[str] = mapped_column(String(96))
     store_name: Mapped[str] = mapped_column(String(160))
+    login_account_id: Mapped[int | None] = mapped_column(ForeignKey("qianchuan_login_account.id"), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="ACTIVE")
     is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
