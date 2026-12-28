@@ -33,7 +33,7 @@ class DeliveryAccountConfigOut(BaseModel):
 class DeliveryTaskCreate(BaseModel):
     strategy_id: int = Field(gt=0)
     total_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
-    daily_budget: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    daily_budget: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
     allocation_mode: Literal["MANUAL", "PRIORITY", "AI_OPTIMIZED"] = "PRIORITY"
 
 
