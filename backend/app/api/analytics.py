@@ -197,3 +197,182 @@ def get_metric_snapshots(
         "read_only": True,
         "metric_semantics": "RAW_CUMULATIVE_OBSERVATIONS",
     }
+
+
+@router.get("/products")
+def get_product_business_analytics(
+    account_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    """Aggregate linked product, ad-plan, store, and currently effective cost data.
+
+    Product sales/order metrics are intentionally omitted until a trusted platform
+    ingestion source is connected. Advertising metrics are current stored plan values.
+    """
+    from app.models import (
+        AccountProduct,
+        AdvertiserAccount,
+        Product,
+        ProductCost,
+        Store,
+        StoreProduct,
+    )
+
+    if account_id is not None and account_id < 1:
+        raise HTTPException(status_code=422, detail="account_id 必须大于 0")
+
+    products_query = (
+        select(Product)
+        .join(StoreProduct, StoreProduct.product_id == Product.id)
+        .join(Store, Store.id == StoreProduct.store_id)
+        .where(Store.login_account_id.is_not(None))
+        .distinct()
+        .order_by(Product.id.desc())
+    )
+    if account_id is not None:
+        products_query = products_query.join(
+            AccountProduct, AccountProduct.product_id == Product.id
+        ).where(
+            AccountProduct.account_id == account_id,
+            AccountProduct.status == "ACTIVE",
+        )
+    products = list(db.scalars(products_query).all())
+    product_ids = [product.id for product in products]
+    if not product_ids:
+        return {
+            "summary": {
+                "product_count": 0, "products_with_cost": 0,
+                "total_spend": Decimal("0"), "total_revenue": Decimal("0"),
+                "overall_roi": None,
+            },
+            "items": [],
+            "read_only": True,
+            "sales_metrics_available": False,
+            "metric_semantics": "CURRENT_STORED_AD_PLAN_WINDOW",
+        }
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    cost_rows = db.scalars(
+        select(ProductCost).where(
+            ProductCost.product_id.in_(product_ids),
+            ProductCost.effective_from <= now,
+            (ProductCost.effective_to.is_(None)) | (ProductCost.effective_to > now),
+        ).order_by(ProductCost.version.desc())
+    ).all()
+    current_costs = {}
+    for cost in cost_rows:
+        current_costs.setdefault(cost.product_id, cost)
+
+    store_rows = db.execute(
+        select(StoreProduct, Store)
+        .join(Store, Store.id == StoreProduct.store_id)
+        .where(StoreProduct.product_id.in_(product_ids))
+        .order_by(Store.store_name)
+    ).all()
+    stores_by_product: dict[int, list[dict]] = {}
+    for link, store in store_rows:
+        stores_by_product.setdefault(link.product_id, []).append({
+            "store_id": store.id,
+            "store_name": store.store_name,
+            "listing_status": link.listing_status,
+            "is_mock": store.is_mock,
+        })
+
+    plan_query = (
+        select(
+            AdPlan.product_id,
+            func.count(AdPlan.id),
+            func.sum(AdPlan.spend),
+            func.sum(AdPlan.revenue),
+            func.max(AdPlan.is_mock),
+        )
+        .where(AdPlan.product_id.in_(product_ids))
+        .group_by(AdPlan.product_id)
+    )
+    if account_id is not None:
+        plan_query = plan_query.where(AdPlan.account_id == account_id)
+    plan_metrics = {}
+    for product_id, count, spend, revenue, has_mock in db.execute(plan_query).all():
+        plan_metrics[product_id] = {
+            "plan_count": count or 0,
+            "spend": Decimal(spend or 0),
+            "revenue": Decimal(revenue or 0),
+            "has_mock_data": bool(has_mock),
+        }
+
+    account_query = (
+        select(AccountProduct.product_id, AdvertiserAccount.account_name)
+        .join(AdvertiserAccount, AdvertiserAccount.id == AccountProduct.account_id)
+        .where(
+            AccountProduct.product_id.in_(product_ids),
+            AccountProduct.status == "ACTIVE",
+        )
+    )
+    if account_id is not None:
+        account_query = account_query.where(AccountProduct.account_id == account_id)
+    accounts_by_product: dict[int, list[str]] = {}
+    for pid, name in db.execute(account_query).all():
+        accounts_by_product.setdefault(pid, []).append(name)
+
+    items = []
+    total_spend = Decimal("0")
+    total_revenue = Decimal("0")
+    products_with_cost = 0
+    for product in products:
+        metrics = plan_metrics.get(product.id, {
+            "plan_count": 0, "spend": Decimal("0"),
+            "revenue": Decimal("0"), "has_mock_data": False,
+        })
+        cost = current_costs.get(product.id)
+        if cost:
+            products_with_cost += 1
+        total_spend += metrics["spend"]
+        total_revenue += metrics["revenue"]
+        direct_unit_cost = None
+        if cost:
+            direct_unit_cost = (
+                Decimal(cost.purchase_cost or 0)
+                + Decimal(cost.packaging_cost or 0)
+                + Decimal(cost.shipping_cost or 0)
+                + Decimal(cost.other_cost or 0)
+            )
+        items.append({
+            "product_id": product.id,
+            "product_name": product.product_name,
+            "external_product_id": product.external_product_id,
+            "category": product.category,
+            "product_status": product.status,
+            "is_mock": product.is_mock,
+            "stores": stores_by_product.get(product.id, []),
+            "advertiser_accounts": accounts_by_product.get(product.id, []),
+            "plan_count": metrics["plan_count"],
+            "spend": metrics["spend"],
+            "revenue": metrics["revenue"],
+            "roi": _roi(metrics["revenue"], metrics["spend"]),
+            "has_mock_data": metrics["has_mock_data"],
+            "cost_version": cost.version if cost else None,
+            "purchase_cost": cost.purchase_cost if cost else None,
+            "packaging_cost": cost.packaging_cost if cost else None,
+            "shipping_cost": cost.shipping_cost if cost else None,
+            "other_cost": cost.other_cost if cost else None,
+            "direct_unit_cost": direct_unit_cost,
+            "platform_commission_rate": cost.platform_commission_rate if cost else None,
+            "cost_effective_from": cost.effective_from if cost else None,
+            "cost_effective_to": cost.effective_to if cost else None,
+            "cost_available": cost is not None,
+            "sales_metrics_available": False,
+        })
+
+    return {
+        "summary": {
+            "product_count": len(items),
+            "products_with_cost": products_with_cost,
+            "total_spend": total_spend,
+            "total_revenue": total_revenue,
+            "overall_roi": _roi(total_revenue, total_spend),
+        },
+        "items": items,
+        "read_only": True,
+        "sales_metrics_available": False,
+        "metric_semantics": "CURRENT_STORED_AD_PLAN_WINDOW",
+    }
