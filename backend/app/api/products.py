@@ -125,11 +125,6 @@ def list_store_products(store_id: int, db: Session = Depends(get_db)):
         _raise_domain_error(exc)
 
 
-@router.post(
-    "/stores/{store_id}/products/{product_id}",
-    response_model=StoreProductOut,
-    status_code=201,
-)
 def link_store_product(
     store_id: int,
     product_id: int,
@@ -146,10 +141,6 @@ def link_store_product(
         _raise_domain_error(exc)
 
 
-@router.delete(
-    "/stores/{store_id}/products/{product_id}",
-    response_model=StoreProductOut,
-)
 def unlink_store_product(store_id: int, product_id: int, db: Session = Depends(get_db)):
     try:
         row = service.unlink_store_product(db, store_id, product_id)
@@ -178,7 +169,6 @@ def list_products(
     )
 
 
-@router.post("/products", response_model=ProductOut, status_code=201)
 def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
     try:
         row = service.create_product(db, payload.model_dump())
@@ -198,7 +188,6 @@ def get_product(product_id: int, db: Session = Depends(get_db)):
         _raise_domain_error(exc)
 
 
-@router.patch("/products/{product_id}", response_model=ProductOut)
 def update_product(product_id: int, payload: ProductUpdate, db: Session = Depends(get_db)):
     if not payload.model_fields_set:
         raise HTTPException(status_code=422, detail="至少提供一个需要更新的字段")
