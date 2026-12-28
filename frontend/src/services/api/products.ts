@@ -12,7 +12,7 @@ import type {
   StoreProduct,
 } from '../../types/product'
 
-export async function getStores(params: { search?: string; status?: string } = {}): Promise<Store[]> {
+export async function getStores(params: { search?: string; status?: string; platform?: string; offset?: number; limit?: number } = {}): Promise<Store[]> {
   return (await http.get<Store[]>('/api/v1/stores', { params })).data
 }
 
