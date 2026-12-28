@@ -2,9 +2,9 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
-import { getPlanAnalytics, getMetricSnapshots } from '../../services/api/analytics'
+import { getPlanAnalytics, getMetricSnapshots, getProductAnalytics } from '../../services/api/analytics'
 import { formatTime, money, roiText, utcTimestamp } from '../../utils/formatters'
-import type { Account, AnalyticsData, MetricSnapshotData } from '../../types/domain'
+import type { Account, AnalyticsData, MetricSnapshotData, ProductAnalyticsData } from '../../types/domain'
 import { getErrorMessage } from '../../utils/errors'
 
 const props = defineProps<{
@@ -14,6 +14,8 @@ const props = defineProps<{
 
 const analyticsLoading = ref(false)
 const analyticsData = ref<AnalyticsData | null>(null)
+const productAnalyticsLoading = ref(false)
+const productAnalyticsData = ref<ProductAnalyticsData | null>(null)
 const analyticsAccountFilter = ref<number | null>(null)
 const analyticsStatusFilter = ref('ALL')
 const snapshotLoading = ref(false)
@@ -33,10 +35,13 @@ type SnapshotTooltipParam = {
 async function loadAnalytics() {
   analyticsLoading.value = true
   try {
-    analyticsData.value = await getPlanAnalytics({
-      account_id: analyticsAccountFilter.value ?? undefined,
-      status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value,
-    })
+    const filters = { account_id: analyticsAccountFilter.value ?? undefined }
+    const [planData, productData] = await Promise.all([
+      getPlanAnalytics({ ...filters, status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value }),
+      getProductAnalytics(filters),
+    ])
+    analyticsData.value = planData
+    productAnalyticsData.value = productData
     const availablePlans = analyticsData.value?.plans || []
     if (!availablePlans.some(plan => plan.id === snapshotPlanFilter.value)) {
       snapshotPlanFilter.value = availablePlans[0]?.id ?? null
@@ -179,6 +184,45 @@ onBeforeUnmount(() => {
             <el-table-column label="数据时效" width="115"><template #default="scope"><el-tag :type="scope.row.data_freshness === 'FRESH' ? 'success' : 'warning'" effect="light" round>{{ scope.row.data_freshness === 'FRESH' ? '新鲜' : '已过期' }} · {{ scope.row.data_age_minutes }} 分钟</el-tag></template></el-table-column>
             <el-table-column label="更新时间" min-width="155"><template #default="scope">{{ formatTime(scope.row.data_updated_at) }}</template></el-table-column>
           </el-table>
+        </div>
+
+        <div class="analytics-subheading"><h3>商品经营分析</h3><span>{{ productAnalyticsData?.items.length ?? 0 }} 个商品</span></div>
+        <div v-if="productAnalyticsData" class="analytics-overview">
+          <div class="analytics-kpis">
+            <article><span>关联商品数</span><strong>{{ productAnalyticsData.summary.product_count }}</strong></article>
+            <article><span>已维护成本</span><strong>{{ productAnalyticsData.summary.products_with_cost }}</strong></article>
+            <article><span>商品关联计划消耗</span><strong>¥{{ money(productAnalyticsData.summary.total_spend) }}</strong></article>
+            <article><span>商品关联计划成交</span><strong>¥{{ money(productAnalyticsData.summary.total_revenue) }}</strong></article>
+            <article><span>商品整体 ROI</span><strong>{{ productAnalyticsData.summary.overall_roi == null ? '—' : roiText(productAnalyticsData.summary.overall_roi) }}</strong></article>
+          </div>
+          <div class="analytics-note">广告指标仅汇总已关联商品的广告计划；成本为当前时点有效的单位直接成本（采购、包装、物流及其他成本），平台佣金率单独展示。当前没有可靠的商品订单和退款数据，因此不计算商品利润。Mock 数据会明确标记。</div>
+          <div class="table-card">
+            <el-table class="data-table" :fit="true" height="520" :data="productAnalyticsData.items" stripe empty-text="暂无已关联店铺的商品">
+              <el-table-column label="商品" min-width="210">
+                <template #default="scope">
+                  <div class="plan-cell"><strong>{{ scope.row.product_name }}</strong><span>{{ scope.row.external_product_id }} · {{ scope.row.category || '未分类' }}</span></div>
+                </template>
+              </el-table-column>
+              <el-table-column label="所属店铺" min-width="170">
+                <template #default="scope">
+                  <div class="plan-cell"><span v-for="store in scope.row.stores" :key="store.store_id">{{ store.store_name }}（{{ store.listing_status === 'ACTIVE' ? '在售' : '已下架' }}）</span></div>
+                </template>
+              </el-table-column>
+              <el-table-column label="广告计划" width="95" align="right"><template #default="scope">{{ scope.row.plan_count }}</template></el-table-column>
+              <el-table-column label="广告消耗" width="115" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
+              <el-table-column label="广告成交" width="115" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
+              <el-table-column label="ROI" width="85" align="right"><template #default="scope">{{ scope.row.roi == null ? '—' : roiText(scope.row.roi) }}</template></el-table-column>
+              <el-table-column label="单位直接成本" width="130" align="right">
+                <template #default="scope">{{ scope.row.direct_unit_cost == null ? '未维护' : '¥' + money(scope.row.direct_unit_cost) }}</template>
+              </el-table-column>
+              <el-table-column label="平台佣金率" width="110" align="right">
+                <template #default="scope">{{ scope.row.platform_commission_rate == null ? '—' : (Number(scope.row.platform_commission_rate) * 100).toFixed(2) + '%' }}</template>
+              </el-table-column>
+              <el-table-column label="数据来源" width="100">
+                <template #default="scope"><el-tag :type="scope.row.is_mock || scope.row.has_mock_data ? 'warning' : 'success'" effect="light">{{ scope.row.is_mock || scope.row.has_mock_data ? 'Mock' : '平台数据' }}</el-tag></template>
+              </el-table-column>
+            </el-table>
+          </div>
         </div>
         <div class="analytics-subheading snapshot-heading"><h3>历史趋势</h3><span>每 30 分钟采集一次 · 仅展示原始观测值</span></div>
         <div class="snapshot-toolbar">
