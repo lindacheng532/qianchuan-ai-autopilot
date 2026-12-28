@@ -63,7 +63,7 @@ async function loadData() {
 async function loadStoreProductIds(storeId: number) {
   try {
     const rows = await getStoreProducts(storeId)
-    productStoreIds.value = new Set(rows.filter(row => row.listing_status === 'ACTIVE').map(row => row.product_id))
+    productStoreIds.value = new Set(rows.map(row => row.product_id))
   } catch {
     productStoreIds.value = new Set()
   }
