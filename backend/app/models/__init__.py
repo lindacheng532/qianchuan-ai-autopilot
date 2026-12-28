@@ -5,6 +5,7 @@ Keep all domain model imports here.
 """
 
 from app.models.accounts import AdvertiserAccount
+from app.models.login_accounts import LoginAccountAdvertiserAccount, QianchuanLoginAccount
 from app.models.alerts import AlertEvent
 from app.models.metric_snapshots import MetricSnapshot
 from app.models.operation_logs import OperationLog
@@ -19,6 +20,8 @@ from app.models.delivery import (
 
 __all__ = [
     "AdvertiserAccount",
+    "QianchuanLoginAccount",
+    "LoginAccountAdvertiserAccount",
     "AdPlan",
     "MetricSnapshot",
     "MonitorRule",
