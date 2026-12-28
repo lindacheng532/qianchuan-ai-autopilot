@@ -214,7 +214,8 @@ def test_mock_store_product_sync_imports_products_and_updates_listing_status(db_
 
     first_sync = sync_mock_store_products(db_session, store.id)
     assert len(first_sync) == 2
-    assert {product.status for _, product in first_sync} == {"ACTIVE", "INACTIVE"}
+    assert {product.status for _, product in first_sync} == {"ACTIVE"}
+    assert {link.listing_status for link, _ in first_sync} == {"ACTIVE", "INACTIVE"}
     assert all(product.is_mock for _, product in first_sync)
 
     second_sync = sync_mock_store_products(db_session, store.id)
