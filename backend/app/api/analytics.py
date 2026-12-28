@@ -202,6 +202,7 @@ def get_metric_snapshots(
 @router.get("/products")
 def get_product_business_analytics(
     account_id: int | None = None,
+    status: str | None = None,
     db: Session = Depends(get_db),
 ):
     """Aggregate linked product, ad-plan, store, and currently effective cost data.
@@ -220,6 +221,10 @@ def get_product_business_analytics(
 
     if account_id is not None and account_id < 1:
         raise HTTPException(status_code=422, detail="account_id 必须大于 0")
+    if status:
+        status = status.strip().upper()
+        if status not in {"RUNNING", "PAUSED"}:
+            raise HTTPException(status_code=422, detail="status 仅支持 RUNNING 或 PAUSED")
 
     products_query = (
         select(Product)
@@ -291,6 +296,8 @@ def get_product_business_analytics(
     )
     if account_id is not None:
         plan_query = plan_query.where(AdPlan.account_id == account_id)
+    if status:
+        plan_query = plan_query.where(AdPlan.status == status)
     plan_metrics = {}
     for product_id, count, spend, revenue, has_mock in db.execute(plan_query).all():
         plan_metrics[product_id] = {
