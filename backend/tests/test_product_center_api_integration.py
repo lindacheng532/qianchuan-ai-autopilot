@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.db.session import get_db
 from app.main import app
-from app.models import AdvertiserAccount
+from app.models import AdvertiserAccount, Product, StoreProduct
 
 
 def test_product_center_end_to_end_api_workflow(db_session, monkeypatch):
@@ -34,21 +34,18 @@ def test_product_center_end_to_end_api_workflow(db_session, monkeypatch):
     assert response.status_code == 200, response.text
     assert any(row["id"] == store_id for row in response.json())
 
-    # Create and read a product through the public API.
-    response = client.post(
-        f"{base}/products",
-        json={
-            "platform": "QIANCHUAN",
-            "external_product_id": "PRODUCT-INTEGRATION-001",
-            "product_name": "商品中心集成测试商品",
-            "product_code": "INTEGRATION-001",
-            "category": "测试分类",
-            "is_mock": True,
-        },
+    # Product identity is imported from platform sync, not manually created via API.
+    product = Product(
+        platform="QIANCHUAN",
+        external_product_id="PRODUCT-INTEGRATION-001",
+        product_name="商品中心集成测试商品",
+        product_code="INTEGRATION-001",
+        category="测试分类",
+        is_mock=True,
     )
-    assert response.status_code == 201, response.text
-    product = response.json()
-    product_id = product["id"]
+    db_session.add(product)
+    db_session.commit()
+    product_id = product.id
 
     # Link, unlink, and relink an advertiser account; the same association is reactivated.
     account = AdvertiserAccount(
@@ -94,28 +91,29 @@ def test_product_center_end_to_end_api_workflow(db_session, monkeypatch):
     assert response.status_code == 200, response.text
     assert any(row["id"] == product_id for row in response.json())
 
-    # Link, reject duplicate linking, soft-unlink, and reactivate the same row.
-    link_url = f"{base}/stores/{store_id}/products/{product_id}"
-    response = client.post(link_url, json={})
-    assert response.status_code == 201, response.text
-    association = response.json()
-    association_id = association["id"]
-    assert association["listing_status"] == "ACTIVE"
+    # Store-product listing state is written by a platform sync, not manual API edits.
+    db_session.add(StoreProduct(
+        store_id=store_id,
+        product_id=product_id,
+        external_listing_id="LISTING-INTEGRATION-001",
+        listing_status="ACTIVE",
+    ))
+    db_session.commit()
 
-    response = client.post(link_url, json={})
-    assert response.status_code == 409, response.text
+    response = client.post(f"{base}/products", json={
+        "platform": "QIANCHUAN",
+        "external_product_id": "MANUAL-PRODUCT-001",
+        "product_name": "不允许手动创建的商品",
+    })
+    assert response.status_code == 404
 
-    response = client.delete(link_url)
-    assert response.status_code == 200, response.text
-    assert response.json()["listing_status"] == "INACTIVE"
-    assert response.json()["unlisted_at"] is not None
+    response = client.patch(f"{base}/products/{product_id}", json={"status": "INACTIVE"})
+    assert response.status_code == 404
 
-    response = client.post(link_url, json={})
-    assert response.status_code == 201, response.text
-    relisted = response.json()
-    assert relisted["id"] == association_id
-    assert relisted["listing_status"] == "ACTIVE"
-    assert relisted["unlisted_at"] is None
+    response = client.post(f"{base}/stores/{store_id}/products/{product_id}", json={})
+    assert response.status_code == 404
+    response = client.delete(f"{base}/stores/{store_id}/products/{product_id}")
+    assert response.status_code == 404
 
     response = client.get(f"{base}/stores/{store_id}/products")
     assert response.status_code == 200, response.text
@@ -239,16 +237,13 @@ def test_mock_login_account_store_binding_and_product_sync_api(db_session, monke
     assert len(response.json()) == 2
 
     # Product management only exposes products linked to a bound store.
-    response = client.post(
-        f"{base}/products",
-        json={
-            "platform": "QIANCHUAN",
-            "external_product_id": "UNLINKED-MANUAL-PRODUCT",
-            "product_name": "未关联店铺的旧商品",
-            "is_mock": True,
-        },
-    )
-    assert response.status_code == 201, response.text
+    db_session.add(Product(
+        platform="QIANCHUAN",
+        external_product_id="UNLINKED-MANUAL-PRODUCT",
+        product_name="未关联店铺的旧商品",
+        is_mock=True,
+    ))
+    db_session.commit()
 
     response = client.get(f"{base}/products", params={"linked_store_only": "true"})
     assert response.status_code == 200, response.text
