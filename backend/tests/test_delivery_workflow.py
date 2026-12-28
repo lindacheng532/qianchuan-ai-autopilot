@@ -4,7 +4,11 @@ from datetime import datetime
 import pytest
 
 from app.models import AccountProduct, Product, ProductCost
-from app.models.delivery import DeliveryDecision, DeliveryStrategy, DeliveryStrategyProduct
+from app.models.delivery import (
+    DeliveryBudgetAllocation, DeliveryBudgetPlan, DeliveryDecision,
+    DeliveryExecutionRecord, DeliveryStrategy, DeliveryStrategyProduct,
+    DeliveryTask, DeliveryTaskProduct,
+)
 from app.services import delivery_strategy
 from app.services import delivery_workflow as workflow
 
@@ -186,3 +190,35 @@ def test_account_config_updates_are_persisted(db_session, account):
         workflow.update_account_config(db_session, account.id, {
             "daily_budget_limit": Decimal("60000.00"),
         })
+
+
+
+def test_delete_pending_task_removes_task_and_dependent_records(db_session, account):
+    strategy, _ = _active_strategy(db_session, account, "AI_ASSISTED")
+    task = _create_task(db_session, strategy)
+    task_id = task.id
+
+    assert db_session.query(DeliveryTaskProduct).filter_by(task_id=task_id).count() == 1
+    assert db_session.query(DeliveryBudgetPlan).filter_by(task_id=task_id).count() == 1
+    assert db_session.query(DeliveryDecision).filter_by(task_id=task_id).count() == 1
+
+    workflow.delete_task(db_session, task_id)
+
+    assert db_session.get(DeliveryTask, task_id) is None
+    assert db_session.query(DeliveryTaskProduct).filter_by(task_id=task_id).count() == 0
+    assert db_session.query(DeliveryBudgetPlan).filter_by(task_id=task_id).count() == 0
+    assert db_session.query(DeliveryDecision).filter_by(task_id=task_id).count() == 0
+    assert db_session.query(DeliveryBudgetAllocation).count() == 0
+    assert db_session.query(DeliveryExecutionRecord).count() == 0
+
+
+def test_delete_task_with_execution_history_is_rejected(db_session, account):
+    strategy, _ = _active_strategy(db_session, account, "AI_AUTO")
+    task = _create_task(db_session, strategy)
+
+    assert task.status == "COMPLETED"
+    with pytest.raises(workflow.WorkflowInvalid, match="只有草稿、待处理或已取消"):
+        workflow.delete_task(db_session, task.id)
+
+    assert db_session.get(DeliveryTask, task.id) is not None
+    assert db_session.query(DeliveryExecutionRecord).filter_by(task_id=task.id).count() == 1
