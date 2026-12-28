@@ -66,7 +66,7 @@ const availableAccounts = computed(() => activeAccounts.value.filter(account =>
 async function loadData() {
   loading.value = true
   try {
-    const [productRows, storeRows] = await Promise.all([getProducts({ limit: 200 }), getStores()])
+    const [productRows, storeRows] = await Promise.all([getProducts({ limit: 200 }), getStores({ limit: 200 })])
     products.value = productRows
     stores.value = storeRows
     if (storeFilter.value) await loadStoreProductIds(storeFilter.value)
