@@ -222,7 +222,7 @@ async function removeAdvertiserLink(accountId: number) {
           <template #default="scope"><div class="account-cell"><strong>{{ scope.row.display_name }}</strong><span>{{ scope.row.login_name }}</span></div></template>
         </el-table-column>
         <el-table-column label="授权状态" width="130">
-          <template #default="scope"><el-tag :type="scope.row.authorization_status === 'AUTHORIZED' ? 'success' : 'warning'" effect="plain">{{ scope.row.authorization_status === 'AUTHORIZED' ? '已授权' : '未授权' }}</el-tag></template>
+          <template #default="scope"><el-tag :type="scope.row.authorization_status === 'AUTHORIZED' ? 'success' : 'warning'" effect="plain">{{ scope.row.authorization_status === 'AUTHORIZED' ? '已授权' : scope.row.is_mock ? 'Mock 模式' : '未授权' }}</el-tag></template>
         </el-table-column>
         <el-table-column label="账号状态" width="110">
           <template #default="scope"><el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'" effect="plain">{{ scope.row.status === 'ACTIVE' ? '启用' : '停用' }}</el-tag></template>
