@@ -86,6 +86,7 @@ async function saveMockData() {
         <el-table-column label="每日预算" width="115" align="right"><template #default="scope">{{ scope.row.daily_budget == null ? "—" : `¥${money(scope.row.daily_budget)}` }}</template></el-table-column>
         <el-table-column label="来源" width="100"><template #default="scope"><el-tag v-if="scope.row.is_mock" type="warning" effect="plain">Mock</el-tag><el-tag v-else type="success" effect="plain">平台</el-tag></template></el-table-column>
         <el-table-column label="来源任务" min-width="160"><template #default="scope">{{ scope.row.delivery_task_id ? `任务 #${scope.row.delivery_task_id}` : "平台同步" }}</template></el-table-column>
+        <el-table-column label="执行记录" min-width="150"><template #default="scope">{{ scope.row.delivery_execution_id ? `执行 #${scope.row.delivery_execution_id}` : "—" }}</template></el-table-column>
         <el-table-column label="账户" min-width="130"><template #default="scope">{{ accountName(scope.row.account_id) }}</template></el-table-column>
         <el-table-column label="状态" width="105">
           <template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template>
