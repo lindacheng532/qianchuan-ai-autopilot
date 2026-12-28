@@ -130,6 +130,10 @@ def sync_mock_store_products(db: Session, store_id: int) -> list[tuple[StoreProd
     The real Douyin product-list API is intentionally not simulated for non-Mock stores.
     """
     store = get_store(db, store_id)
+    if store.login_account_id is None:
+        raise InvalidResourceState("请先将店铺绑定到千川登录账号")
+    if store.status != "ACTIVE":
+        raise InvalidResourceState("停用店铺不能同步商品")
     if not store.is_mock:
         raise InvalidResourceState("真实店铺商品同步接口尚未接入，当前不会伪造平台数据")
 
