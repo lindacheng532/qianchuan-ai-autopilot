@@ -207,10 +207,10 @@ function dateText(value: string | null | undefined) {
       <div>
         <div class="eyebrow">PRODUCT OPERATIONS</div>
         <h2>商品管理</h2>
-        <p>统一管理商品、店铺上架关系和成本版本，为后续投放决策提供准确的商品基础数据。</p>
+        <p>统一管理商品资料、成本版本及其广告账户关联，为投放决策提供准确的商品基础数据。</p>
       </div>
       <div class="product-heading-actions">
-        <span class="section-count">{{ products.length }} 个商品 · {{ stores.length }} 个店铺</span>
+        <span class="section-count">{{ products.length }} 个商品 · {{ stores.length }} 个可筛选店铺</span>
         <el-button @click="loadData">刷新</el-button>
       </div>
     </div>
