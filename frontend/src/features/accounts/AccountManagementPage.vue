@@ -34,7 +34,7 @@ const availableAdvertiserAccounts = computed(() => advertiserAccounts.value.filt
 ))
 const linkedStores = computed(() => stores.value.filter(store => store.login_account_id === selectedLogin.value?.id))
 const availableStores = computed(() => stores.value.filter(store =>
-  store.status === 'ACTIVE' && (store.login_account_id === null || store.login_account_id === selectedLogin.value?.id),
+  store.status === 'ACTIVE' && store.login_account_id === null,
 ))
 
 async function loadData() {
