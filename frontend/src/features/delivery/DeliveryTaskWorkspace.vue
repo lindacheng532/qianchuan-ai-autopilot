@@ -250,7 +250,7 @@ watch(strategyId, id => {
         <el-option v-for="item in activeStrategies" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-input-number v-model="totalBudget" :min="1" :precision="2" controls-position="right" />
-      <el-input-number v-model="dailyBudget" :min="1" :precision="2" controls-position="right" />
+      <el-input-number v-model="dailyBudget" :min="1" :max="accountConfig?.daily_budget_limit" :precision="2" controls-position="right" />
       <el-select v-model="allocationMode" style="width:145px">
         <el-option label="按优先级分配" value="PRIORITY" />
         <el-option label="AI 优化分配" value="AI_OPTIMIZED" />
