@@ -28,6 +28,7 @@ from app.services.product_center import (
     ResourceConflict,
     create_product_cost as service_create_cost,
     sync_mock_store_products,
+    sync_store_products,
 )
 
 
@@ -247,3 +248,56 @@ def test_real_store_product_sync_is_not_faked(db_session):
 
     with pytest.raises(InvalidResourceState):
         sync_mock_store_products(db_session, store.id)
+
+
+
+def test_store_product_sync_matches_external_id_and_updates_listing_authoritatively(db_session):
+    store = _create_store(db_session, external_id="STORE-SNAPSHOT-001")
+    _bind_store_to_login_account(db_session, store)
+    store.is_mock = False
+    db_session.flush()
+
+    first = sync_store_products(db_session, store.id, [{
+        "external_product_id": "DY-ITEM-001",
+        "product_name": "平台商品初始名称",
+        "category": "家居",
+        "listing_status": "ACTIVE",
+    }], is_mock=False)
+    db_session.flush()
+    product_id = first[0][1].id
+    link_id = first[0][0].id
+
+    second = sync_store_products(db_session, store.id, [{
+        "external_product_id": "DY-ITEM-001",
+        "product_name": "平台商品更新名称",
+        "category": "家居用品",
+        "listing_status": "INACTIVE",
+    }], is_mock=False)
+    db_session.flush()
+
+    assert second[0][1].id == product_id
+    assert second[0][0].id == link_id
+    assert second[0][1].product_name == "平台商品更新名称"
+    assert second[0][0].listing_status == "INACTIVE"
+    assert second[0][0].unlisted_at is not None
+    assert db_session.query(Product).filter_by(external_product_id="DY-ITEM-001").count() == 1
+
+    # An empty complete snapshot means this store no longer lists the product.
+    sync_store_products(db_session, store.id, [], is_mock=False)
+    db_session.flush()
+    assert second[0][0].listing_status == "INACTIVE"
+    assert db_session.query(Product).filter_by(id=product_id).count() == 1
+
+
+def test_store_product_sync_rejects_duplicate_external_ids_in_one_snapshot(db_session):
+    store = _create_store(db_session, external_id="STORE-SNAPSHOT-002")
+    _bind_store_to_login_account(db_session, store)
+    store.is_mock = False
+    db_session.flush()
+    duplicate_rows = [
+        {"external_product_id": "DY-DUP-001", "product_name": "商品 A", "listing_status": "ACTIVE"},
+        {"external_product_id": "DY-DUP-001", "product_name": "商品 B", "listing_status": "ACTIVE"},
+    ]
+
+    with pytest.raises(ResourceConflict):
+        sync_store_products(db_session, store.id, duplicate_rows, is_mock=False)
