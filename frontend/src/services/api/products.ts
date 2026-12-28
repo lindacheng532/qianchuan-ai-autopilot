@@ -24,7 +24,7 @@ export async function updateStore(storeId: number, payload: { store_name?: strin
   return (await http.patch<Store>(`/api/v1/stores/${storeId}`, payload)).data
 }
 
-export async function getProducts(params: { search?: string; status?: string; store_id?: number; offset?: number; limit?: number } = {}): Promise<Product[]> {
+export async function getProducts(params: { search?: string; status?: string; store_id?: number; linked_store_only?: boolean; offset?: number; limit?: number } = {}): Promise<Product[]> {
   return (await http.get<Product[]>('/api/v1/products', { params })).data
 }
 
