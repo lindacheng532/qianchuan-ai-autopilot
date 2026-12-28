@@ -151,7 +151,7 @@ def sync_mock_store_products(db: Session, store_id: int) -> list[tuple[StoreProd
                 external_product_id=source["external_product_id"],
                 product_name=source["product_name"],
                 category=source["category"],
-                status=source["status"],
+                status="ACTIVE",
                 is_mock=True,
             )
             db.add(product)
@@ -159,7 +159,6 @@ def sync_mock_store_products(db: Session, store_id: int) -> list[tuple[StoreProd
         else:
             product.product_name = source["product_name"]
             product.category = source["category"]
-            product.status = source["status"]
             product.is_mock = True
 
         link = db.scalar(select(StoreProduct).where(
