@@ -166,6 +166,96 @@ def list_login_account_stores(login_account_id: int, db: Session = Depends(get_d
     ).all()
 
 
+@router.get(
+    "/login-accounts/{login_account_id}/available-stores",
+    response_model=list[AvailableStoreOut],
+)
+def list_available_login_account_stores(
+    login_account_id: int,
+    db: Session = Depends(get_db),
+):
+    login_account = _login_account_or_404(db, login_account_id)
+    if not login_account.is_mock:
+        if login_account.authorization_status != "AUTHORIZED":
+            raise HTTPException(status_code=403, detail="请先完成官方 OAuth 授权")
+        raise HTTPException(status_code=501, detail="官方店铺读取接口尚未接入")
+    candidates = [
+        {
+            "external_store_id": f"MOCK-{login_account.id}-STORE-001",
+            "store_name": f"{login_account.display_name} · 模拟抖音店铺 A",
+            "platform": "QIANCHUAN",
+            "status": "ACTIVE",
+            "is_mock": True,
+        },
+        {
+            "external_store_id": f"MOCK-{login_account.id}-STORE-002",
+            "store_name": f"{login_account.display_name} · 模拟抖音店铺 B",
+            "platform": "QIANCHUAN",
+            "status": "ACTIVE",
+            "is_mock": True,
+        },
+    ]
+    existing = {
+        row.external_store_id: row
+        for row in db.scalars(
+            select(Store).where(Store.external_store_id.in_(
+                [item["external_store_id"] for item in candidates]
+            ))
+        ).all()
+    }
+    return [
+        {
+            **item,
+            "already_bound": (
+                existing[item["external_store_id"]].login_account_id == login_account.id
+                if item["external_store_id"] in existing else False
+            ),
+        }
+        for item in candidates
+    ]
+
+
+@router.post(
+    "/login-accounts/{login_account_id}/stores/bind",
+    response_model=LoginAccountStoreOut,
+    status_code=201,
+)
+def bind_discovered_store(
+    login_account_id: int,
+    payload: StoreBindRequest,
+    db: Session = Depends(get_db),
+):
+    login_account = _login_account_or_404(db, login_account_id)
+    if login_account.status != "ACTIVE":
+        raise HTTPException(status_code=422, detail="停用状态的登录账号不能绑定店铺")
+    if not login_account.is_mock:
+        if login_account.authorization_status != "AUTHORIZED":
+            raise HTTPException(status_code=403, detail="请先完成官方 OAuth 授权")
+        raise HTTPException(status_code=501, detail="官方店铺绑定接口尚未接入")
+    store = db.scalar(select(Store).where(
+        Store.platform == login_account.platform,
+        Store.external_store_id == payload.external_store_id,
+    ))
+    if store is not None and store.login_account_id not in (None, login_account_id):
+        raise HTTPException(status_code=409, detail="该店铺已绑定其他登录账号")
+    if store is None:
+        store = Store(
+            platform=login_account.platform,
+            external_store_id=payload.external_store_id,
+            store_name=payload.store_name,
+            status="ACTIVE",
+            is_mock=True,
+        )
+        db.add(store)
+    else:
+        store.store_name = payload.store_name
+        store.status = "ACTIVE"
+    store.login_account_id = login_account_id
+    _commit(db)
+    db.refresh(store)
+    return store
+
+
 @router.post(
     "/login-accounts/{login_account_id}/stores/{store_id}",
     status_code=204,
