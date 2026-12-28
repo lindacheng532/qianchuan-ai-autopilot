@@ -119,6 +119,10 @@ def test_manual_mode_requires_human_decision(db_session, account):
     assert (plan_before.total_budget, plan_before.daily_budget) == budget_before
     execution = workflow.execute_decision(db_session, decision.id, "test-idempotency-0003")
     assert execution.status == "SUCCEEDED"
+    generated = db_session.query(AdPlan).filter_by(delivery_execution_id=execution.id).all()
+    assert len(generated) == 1
+    assert generated[0].delivery_task_id == task.id
+    assert generated[0].daily_budget == Decimal("500.00")
 
 
 def test_task_daily_budget_defaults_from_strategy_and_can_be_adjusted_within_account_limit(db_session, account):
