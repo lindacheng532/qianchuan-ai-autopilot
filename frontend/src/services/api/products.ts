@@ -71,3 +71,7 @@ export async function linkProductAccount(productId: number, accountId: number): 
 export async function unlinkProductAccount(productId: number, accountId: number): Promise<void> {
   await http.delete(`/api/v1/products/${productId}/accounts/${accountId}`)
 }
+
+export async function syncStoreProducts(storeId: number): Promise<StoreProduct[]> {
+  return (await http.post<StoreProduct[]>(`/api/v1/stores/${storeId}/sync-products`)).data
+}
