@@ -139,3 +139,18 @@ def test_discovered_store_cannot_be_bound_to_two_login_accounts(db_session):
             db_session,
         )
     assert exc.value.status_code == 409
+
+
+
+def test_real_login_account_requires_oauth_before_store_discovery(db_session):
+    login_account = create_login_account(
+        LoginAccountCreate(
+            login_name="real@example.com",
+            display_name="真实账号",
+            is_mock=False,
+        ),
+        db_session,
+    )
+    with pytest.raises(HTTPException) as exc:
+        list_available_login_account_stores(login_account.id, db_session)
+    assert exc.value.status_code == 403
