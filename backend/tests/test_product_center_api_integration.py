@@ -186,3 +186,54 @@ def test_product_center_end_to_end_api_workflow(db_session, monkeypatch):
     response = client.get(costs_url)
     assert response.status_code == 200, response.text
     assert len(response.json()) == 2
+
+
+
+def test_mock_login_account_store_binding_and_product_sync_api(db_session, monkeypatch):
+    def override_get_db():
+        yield db_session
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, override_get_db)
+    client = TestClient(app)
+    base = settings.api_prefix
+
+    response = client.post(
+        f"{base}/accounts/login-accounts",
+        json={
+            "login_name": "store-sync@example.com",
+            "display_name": "店铺同步测试账号",
+            "is_mock": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+    login_account_id = response.json()["id"]
+
+    response = client.get(
+        f"{base}/accounts/login-accounts/{login_account_id}/available-stores"
+    )
+    assert response.status_code == 200, response.text
+    candidates = response.json()
+    assert len(candidates) == 2
+    assert all(row["is_mock"] for row in candidates)
+
+    response = client.post(
+        f"{base}/accounts/login-accounts/{login_account_id}/stores/bind",
+        json={
+            "external_store_id": candidates[0]["external_store_id"],
+            "store_name": candidates[0]["store_name"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    store_id = response.json()["id"]
+    assert response.json()["login_account_id"] == login_account_id
+
+    response = client.post(f"{base}/stores/{store_id}/sync-products")
+    assert response.status_code == 200, response.text
+    synced = response.json()
+    assert len(synced) == 2
+    assert {row["listing_status"] for row in synced} == {"ACTIVE", "INACTIVE"}
+    assert all(row["product"]["is_mock"] for row in synced)
+
+    response = client.get(f"{base}/stores/{store_id}/products")
+    assert response.status_code == 200, response.text
+    assert len(response.json()) == 2
