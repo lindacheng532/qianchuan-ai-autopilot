@@ -1,6 +1,6 @@
 // Shared frontend domain and API response types.
 
-export type Account = { id: number; account_id: string; account_name: string; status: string; is_mock: boolean }
+export type Account = { id: number; account_id: string; account_name: string; platform?: string; status: string; is_mock: boolean }
 export type Plan = { id: number; account_id: number; plan_id: string; plan_name: string; product_name: string; status: string; spend: string; revenue: string; roi: string; stat_window: string; data_updated_at: string }
 export type Alert = { id: number; account_id: number; plan_id: string; rule_id: number | null; level: string; title: string; message: string; status: string; created_at: string }
 export type Rule = { id: number; name: string; interval_minutes: number; stat_window: string; min_spend: string; roi_operator: string; roi_threshold: string; action_type: string; enabled: boolean; auto_execute: boolean; data_max_age_minutes: number; cooldown_minutes: number; priority: number; version: number; account_ids: number[] | null; ad_plan_ids: number[] | null }
