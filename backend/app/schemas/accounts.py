@@ -126,3 +126,26 @@ class LoginAccountStoreOut(BaseModel):
     platform: str
     status: str
     is_mock: bool
+
+
+
+class AvailableStoreOut(BaseModel):
+    external_store_id: str
+    store_name: str
+    platform: str = "QIANCHUAN"
+    status: str = "ACTIVE"
+    is_mock: bool = True
+    already_bound: bool = False
+
+
+class StoreBindRequest(BaseModel):
+    external_store_id: str = Field(min_length=1, max_length=96)
+    store_name: str = Field(min_length=1, max_length=160)
+
+    @field_validator("external_store_id", "store_name")
+    @classmethod
+    def strip_store_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("不能为空")
+        return value
