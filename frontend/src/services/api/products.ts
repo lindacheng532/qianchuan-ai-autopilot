@@ -2,6 +2,7 @@ import http from '../http'
 import type {
   AccountProduct,
   Product,
+  ProductStore,
   ProductCost,
   ProductCostPayload,
   Store,
