@@ -3,22 +3,18 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getErrorMessage } from '../../utils/errors'
 import {
-  createProduct, createProductCost, createStore, getProductAccounts, getProductCosts,
-  getProducts, getStores, getStoreProducts, linkProductAccount, linkStoreProduct,
-  unlinkProductAccount, unlinkStoreProduct, updateProduct, updateStore,
+  createProduct, createProductCost, getProductAccounts, getProductCosts,
+  getProducts, getStores, linkProductAccount, unlinkProductAccount, updateProduct,
 } from '../../services/api/products'
 import type { Account } from '../../types/domain'
 import type {
-  AccountProduct, Product, ProductCost, ProductCostPayload, ProductCreatePayload,
-  Store, StoreCreatePayload, StoreProduct,
+  AccountProduct, Product, ProductCost, ProductCostPayload, ProductCreatePayload, Store,
 } from '../../types/product'
 
 const props = defineProps<{ accounts: Account[]; active: boolean }>()
 
 type ProductForm = ProductCreatePayload
-type StoreForm = StoreCreatePayload
 
-const activeTab = ref('products')
 const loading = ref(false)
 const saving = ref(false)
 const products = ref<Product[]>([])
@@ -27,19 +23,13 @@ const search = ref('')
 const statusFilter = ref('ALL')
 const storeFilter = ref<number | undefined>()
 const productDialogVisible = ref(false)
-const storeDialogVisible = ref(false)
 const costDialogVisible = ref(false)
 const detailVisible = ref(false)
-const listingVisible = ref(false)
 const productEditing = ref<Product | null>(null)
-const storeEditing = ref<Store | null>(null)
 const selectedProduct = ref<Product | null>(null)
-const selectedStore = ref<Store | null>(null)
 const costs = ref<ProductCost[]>([])
 const accountLinks = ref<AccountProduct[]>([])
-const storeListings = ref<StoreProduct[]>([])
 const selectedAccountId = ref<number | undefined>()
-const selectedProductId = ref<number | undefined>()
 
 function localDateTimeString() {
   const now = new Date()
@@ -49,10 +39,6 @@ function localDateTimeString() {
 const emptyProductForm = (): ProductForm => ({
   platform: 'QIANCHUAN', external_product_id: '', product_name: '',
   product_code: '', category: '', status: 'ACTIVE', cover_image_url: '', is_mock: true,
-})
-const emptyStoreForm = (): StoreForm => ({
-  platform: 'QIANCHUAN', external_store_id: '', store_name: '',
-  status: 'ACTIVE', is_mock: true,
 })
 const productForm = ref<ProductForm>(emptyProductForm())
 const storeForm = ref<StoreForm>(emptyStoreForm())
@@ -75,9 +61,7 @@ const activeAccountLinks = computed(() => accountLinks.value.filter(link => link
 const availableAccounts = computed(() => activeAccounts.value.filter(account =>
   !activeAccountLinks.value.some(link => link.account_id === account.id)
 ))
-const availableProducts = computed(() => products.value.filter(product =>
-  !storeListings.value.some(link => link.product_id === product.id && link.listing_status === 'ACTIVE')
-))
+
 
 async function loadData() {
   loading.value = true
@@ -140,38 +124,6 @@ async function saveProduct() {
     await loadData()
   } catch (error) {
     ElMessage.error(getErrorMessage(error, '保存商品失败'))
-  } finally { saving.value = false }
-}
-
-function openCreateStore() {
-  storeEditing.value = null
-  storeForm.value = emptyStoreForm()
-  storeDialogVisible.value = true
-}
-
-function openEditStore(store: Store) {
-  storeEditing.value = store
-  storeForm.value = {
-    platform: store.platform, external_store_id: store.external_store_id,
-    store_name: store.store_name, status: store.status, is_mock: store.is_mock,
-  }
-  storeDialogVisible.value = true
-}
-
-async function saveStore() {
-  saving.value = true
-  try {
-    if (storeEditing.value) {
-      await updateStore(storeEditing.value.id, { store_name: storeForm.value.store_name, status: storeForm.value.status })
-      ElMessage.success('店铺信息已更新')
-    } else {
-      await createStore(storeForm.value)
-      ElMessage.success('店铺已创建')
-    }
-    storeDialogVisible.value = false
-    await loadData()
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, '保存店铺失败'))
   } finally { saving.value = false }
 }
 
@@ -241,46 +193,6 @@ async function removeAccountLink(accountId: number) {
   }
 }
 
-async function openStoreListings(store: Store) {
-  selectedStore.value = store
-  listingVisible.value = true
-  selectedProductId.value = undefined
-  await loadStoreListings()
-}
-
-async function loadStoreListings() {
-  if (!selectedStore.value) return
-  try { storeListings.value = await getStoreProducts(selectedStore.value.id) }
-  catch (error) { ElMessage.error(getErrorMessage(error, '店铺商品加载失败')) }
-}
-
-async function addStoreListing() {
-  if (!selectedStore.value || !selectedProductId.value) return
-  saving.value = true
-  try {
-    await linkStoreProduct(selectedStore.value.id, selectedProductId.value)
-    selectedProductId.value = undefined
-    await loadStoreListings()
-    await loadData()
-    ElMessage.success('商品已关联到店铺')
-  } catch (error) {
-    ElMessage.error(getErrorMessage(error, '关联商品失败'))
-  } finally { saving.value = false }
-}
-
-async function removeStoreListing(productId: number) {
-  if (!selectedStore.value) return
-  try {
-    await ElMessageBox.confirm('下架只会停用店铺与商品的关联，不会删除商品。是否继续？', '确认下架', { type: 'warning' })
-    await unlinkStoreProduct(selectedStore.value.id, productId)
-    await loadStoreListings()
-    await loadData()
-    ElMessage.success('商品已下架')
-  } catch (error) {
-    if (error !== 'cancel') ElMessage.error(getErrorMessage(error, '下架失败'))
-  }
-}
-
 function money(value: string | number | null | undefined) {
   return Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
@@ -304,15 +216,10 @@ function dateText(value: string | null | undefined) {
     </div>
 
     <div class="product-toolbar">
-      <el-tabs v-model="activeTab" class="product-tabs">
-        <el-tab-pane label="商品列表" name="products" />
-        <el-tab-pane label="店铺管理" name="stores" />
-      </el-tabs>
-      <el-button v-if="activeTab === 'products'" type="primary" @click="openCreateProduct">新增商品</el-button>
-      <el-button v-else type="primary" @click="openCreateStore">新增店铺</el-button>
+      <el-button type="primary" @click="openCreateProduct">新增商品</el-button>
     </div>
 
-    <template v-if="activeTab === 'products'">
+    <template>
       <div class="filter-bar product-filters">
         <el-input v-model="search" clearable placeholder="搜索商品名称、商品 ID、编码或类目" class="product-search" />
         <el-select v-model="storeFilter" clearable placeholder="全部店铺" class="product-filter-select">
@@ -351,31 +258,6 @@ function dateText(value: string | null | undefined) {
       <p class="product-footnote">商品创建和成本维护当前使用本地 Mock 数据；不会触发千川广告投放操作。</p>
     </template>
 
-    <template v-else>
-      <div class="table-card product-table-card">
-        <el-table class="data-table" :data="stores" height="520" stripe empty-text="暂无店铺，请先新增店铺">
-          <el-table-column label="店铺名称" min-width="220">
-            <template #default="scope"><div class="plan-cell"><strong>{{ scope.row.store_name }}</strong><span>{{ scope.row.external_store_id }}</span></div></template>
-          </el-table-column>
-          <el-table-column label="平台" width="120" prop="platform" />
-          <el-table-column label="状态" width="100">
-            <template #default="scope"><el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'" effect="plain">{{ scope.row.status === 'ACTIVE' ? '启用' : '停用' }}</el-tag></template>
-          </el-table-column>
-          <el-table-column label="数据来源" width="110">
-            <template #default="scope"><el-tag :type="scope.row.is_mock ? 'warning' : 'success'" effect="plain">{{ scope.row.is_mock ? 'Mock' : '真实数据' }}</el-tag></template>
-          </el-table-column>
-          <el-table-column label="更新时间" min-width="160"><template #default="scope">{{ dateText(scope.row.updated_at) }}</template></el-table-column>
-          <el-table-column label="操作" width="190" fixed="right">
-            <template #default="scope">
-              <div class="product-row-actions">
-                <el-button link type="primary" @click="openStoreListings(scope.row)">管理商品</el-button>
-                <el-button link @click="openEditStore(scope.row)">编辑</el-button>
-              </div>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
-    </template>
   </section>
 
   <el-dialog v-model="productDialogVisible" :title="productEditing ? '编辑商品' : '新增商品'" width="620px" destroy-on-close>
@@ -394,18 +276,7 @@ function dateText(value: string | null | undefined) {
     <template #footer><el-button @click="productDialogVisible = false">取消</el-button><el-button type="primary" :loading="saving" :disabled="!productForm.product_name.trim() || !productForm.external_product_id.trim()" @click="saveProduct">保存商品</el-button></template>
   </el-dialog>
 
-  <el-dialog v-model="storeDialogVisible" :title="storeEditing ? '编辑店铺' : '新增店铺'" width="560px" destroy-on-close>
-    <el-form :model="storeForm" label-position="top">
-      <el-form-item label="店铺名称" required><el-input v-model="storeForm.store_name" maxlength="160" /></el-form-item>
-      <el-form-item label="外部店铺 ID" required><el-input v-model="storeForm.external_store_id" :disabled="!!storeEditing" maxlength="96" /></el-form-item>
-      <div class="product-form-grid">
-        <el-form-item label="平台"><el-select v-model="storeForm.platform" :disabled="!!storeEditing"><el-option label="千川" value="QIANCHUAN" /></el-select></el-form-item>
-        <el-form-item label="状态"><el-select v-model="storeForm.status"><el-option label="启用" value="ACTIVE" /><el-option label="停用" value="INACTIVE" /></el-select></el-form-item>
-      </div>
-      <div class="product-safety-note">店铺创建后可在“管理商品”中维护上架关系。</div>
-    </el-form>
-    <template #footer><el-button @click="storeDialogVisible = false">取消</el-button><el-button type="primary" :loading="saving" :disabled="!storeForm.store_name.trim() || !storeForm.external_store_id.trim()" @click="saveStore">保存店铺</el-button></template>
-  </el-dialog>
+
 
   <el-drawer v-model="detailVisible" :title="selectedProduct?.product_name || '商品详情'" size="680px" destroy-on-close>
     <template v-if="selectedProduct">
@@ -452,20 +323,7 @@ function dateText(value: string | null | undefined) {
     <template #footer><el-button @click="costDialogVisible = false">取消</el-button><el-button type="primary" :loading="saving" @click="saveCost">保存成本版本</el-button></template>
   </el-dialog>
 
-  <el-dialog v-model="listingVisible" :title="`${selectedStore?.store_name || '店铺'} · 商品管理`" width="760px" destroy-on-close>
-    <div class="product-link-form listing-link-form">
-      <el-select v-model="selectedProductId" placeholder="选择要上架的商品" clearable filterable>
-        <el-option v-for="product in availableProducts" :key="product.id" :label="product.product_name + ' · ' + product.external_product_id" :value="product.id" />
-      </el-select>
-      <el-button type="primary" :disabled="!selectedProductId" :loading="saving" @click="addStoreListing">关联并上架</el-button>
-    </div>
-    <el-table :data="storeListings" size="small" stripe empty-text="该店铺尚未关联商品">
-      <el-table-column label="商品" min-width="220"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.product?.product_name || ('商品 #' + scope.row.product_id) }}</strong><span>{{ scope.row.product?.external_product_id || '—' }}</span></div></template></el-table-column>
-      <el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="scope.row.listing_status === 'ACTIVE' ? 'success' : 'info'" effect="plain">{{ scope.row.listing_status === 'ACTIVE' ? '已上架' : '已下架' }}</el-tag></template></el-table-column>
-      <el-table-column label="上架时间" min-width="160"><template #default="scope">{{ dateText(scope.row.listed_at) }}</template></el-table-column>
-      <el-table-column label="操作" width="100"><template #default="scope"><el-button v-if="scope.row.listing_status === 'ACTIVE'" link type="danger" @click="removeStoreListing(scope.row.product_id)">下架</el-button><span v-else>—</span></template></el-table-column>
-    </el-table>
-  </el-dialog>
+
 </template>
 
 <style scoped>
