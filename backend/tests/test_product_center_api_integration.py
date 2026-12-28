@@ -237,3 +237,20 @@ def test_mock_login_account_store_binding_and_product_sync_api(db_session, monke
     response = client.get(f"{base}/stores/{store_id}/products")
     assert response.status_code == 200, response.text
     assert len(response.json()) == 2
+
+    # Product management only exposes products linked to a bound store.
+    response = client.post(
+        f"{base}/products",
+        json={
+            "platform": "QIANCHUAN",
+            "external_product_id": "UNLINKED-MANUAL-PRODUCT",
+            "product_name": "未关联店铺的旧商品",
+            "is_mock": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+
+    response = client.get(f"{base}/products", params={"linked_store_only": "true"})
+    assert response.status_code == 200, response.text
+    assert len(response.json()) == 2
+    assert all(row["external_product_id"] != "UNLINKED-MANUAL-PRODUCT" for row in response.json())
