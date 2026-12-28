@@ -1,7 +1,6 @@
 from datetime import datetime
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from typing import Literal
 
 
 class AccountCreate(BaseModel):
@@ -11,18 +10,28 @@ class AccountCreate(BaseModel):
     status: Literal["ACTIVE", "INACTIVE"] = "ACTIVE"
     is_mock: bool = True
 
-    @field_validator("account_id", "account_name", "platform")
+    @field_validator("account_id", "account_name")
     @classmethod
-    def strip_text(cls, value: str) -> str:
+    def strip_required_text(cls, value: str) -> str:
         value = value.strip()
         if not value:
             raise ValueError("不能为空")
-        return value.upper() if value == value.strip() and value.lower() == value else value
+        return value
+
+    @field_validator("platform", mode="before")
+    @classmethod
+    def normalize_platform(cls, value):
+        return value.strip().upper() if isinstance(value, str) else value
 
 
 class AccountUpdate(BaseModel):
     account_name: str | None = Field(default=None, min_length=1, max_length=128)
     status: Literal["ACTIVE", "INACTIVE"] | None = None
+
+    @field_validator("account_name")
+    @classmethod
+    def strip_account_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def validate_fields(self):
@@ -75,6 +84,11 @@ class LoginAccountUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=128)
     status: Literal["ACTIVE", "INACTIVE"] | None = None
     remark: str | None = Field(default=None, max_length=255)
+
+    @field_validator("display_name", "remark")
+    @classmethod
+    def strip_text(cls, value):
+        return value.strip() or None if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def validate_fields(self):
