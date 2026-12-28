@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from app.models import AccountProduct, AdvertiserAccount, Product
-from app.models.delivery import DeliveryAccountConfig, DeliveryStrategy, DeliveryStrategyProduct
+from app.models.delivery import DeliveryAccountConfig, DeliveryStrategy, DeliveryStrategyProduct, DeliveryTask
 from app.services import delivery_strategy as service
 
 
@@ -143,3 +143,51 @@ def test_strategy_activation_respects_account_budget_guardrail(db_session, accou
         assert False, "策略每日预算超过账户上限时不应启用"
     except service.StrategyInvalidState as exc:
         assert "超过账户上限" in str(exc)
+
+
+def test_delete_strategy_without_tasks_removes_strategy_and_product_links(db_session, account):
+    _, link = _product_link(db_session, account)
+    strategy = _strategy(db_session, account)
+    service.add_strategy_product(db_session, strategy.id, {
+        "account_product_id": link.id, "priority": 10, "target_roi": None,
+    })
+    strategy_id = strategy.id
+
+    service.delete_strategy(db_session, strategy_id)
+
+    assert db_session.get(DeliveryStrategy, strategy_id) is None
+    assert db_session.query(DeliveryStrategyProduct).filter_by(strategy_id=strategy_id).count() == 0
+
+
+def test_delete_strategy_with_tasks_is_rejected(db_session, account):
+    strategy = _strategy(db_session, account)
+    task = DeliveryTask(
+        task_no="DT-STRATEGY-DELETE-TEST", strategy_id=strategy.id,
+        account_id=account.id, strategy_version=strategy.version,
+        decision_mode=strategy.decision_mode, objective=strategy.objective,
+        strategy_snapshot={}, status="PENDING", is_mock=True,
+    )
+    db_session.add(task)
+    db_session.flush()
+
+    try:
+        service.delete_strategy(db_session, strategy.id)
+        assert False, "已有投放任务的策略不应被删除"
+    except service.StrategyConflict as exc:
+        assert "已有投放任务" in str(exc)
+    assert db_session.get(DeliveryStrategy, strategy.id) is not None
+
+
+def test_active_strategy_cannot_be_deleted(db_session, account):
+    _, link = _product_link(db_session, account)
+    strategy = _strategy(db_session, account)
+    service.add_strategy_product(db_session, strategy.id, {
+        "account_product_id": link.id, "priority": 10, "target_roi": None,
+    })
+    service.change_strategy_status(db_session, strategy.id, "ACTIVE")
+
+    try:
+        service.delete_strategy(db_session, strategy.id)
+        assert False, "运行中的策略不应被删除"
+    except service.StrategyInvalidState as exc:
+        assert "运行中的策略不能删除" in str(exc)
