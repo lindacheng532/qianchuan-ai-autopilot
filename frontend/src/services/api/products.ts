@@ -4,9 +4,6 @@ import type {
   Product,
   ProductCost,
   ProductCostPayload,
-  ProductCreatePayload,
-  ProductStore,
-  ProductUpdatePayload,
   Store,
   StoreCreatePayload,
   StoreProduct,
@@ -28,14 +25,6 @@ export async function getProducts(params: { search?: string; status?: string; st
   return (await http.get<Product[]>('/api/v1/products', { params })).data
 }
 
-export async function createProduct(payload: ProductCreatePayload): Promise<Product> {
-  return (await http.post<Product>('/api/v1/products', payload)).data
-}
-
-export async function updateProduct(productId: number, payload: ProductUpdatePayload): Promise<Product> {
-  return (await http.patch<Product>(`/api/v1/products/${productId}`, payload)).data
-}
-
 export async function getProductCosts(productId: number): Promise<ProductCost[]> {
   return (await http.get<ProductCost[]>(`/api/v1/products/${productId}/costs`)).data
 }
@@ -46,14 +35,6 @@ export async function createProductCost(productId: number, payload: ProductCostP
 
 export async function getStoreProducts(storeId: number): Promise<StoreProduct[]> {
   return (await http.get<StoreProduct[]>(`/api/v1/stores/${storeId}/products`)).data
-}
-
-export async function linkStoreProduct(storeId: number, productId: number): Promise<StoreProduct> {
-  return (await http.post<StoreProduct>(`/api/v1/stores/${storeId}/products/${productId}`, {})).data
-}
-
-export async function unlinkStoreProduct(storeId: number, productId: number): Promise<StoreProduct> {
-  return (await http.delete<StoreProduct>(`/api/v1/stores/${storeId}/products/${productId}`)).data
 }
 
 export async function getProductStores(productId: number): Promise<ProductStore[]> {
