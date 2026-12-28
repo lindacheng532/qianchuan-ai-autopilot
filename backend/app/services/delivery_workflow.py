@@ -128,9 +128,6 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
         raise WorkflowInvalid(f"任务每日预算超过账户上限 ¥{account_config.daily_budget_limit}")
     if total > account_config.total_budget_limit:
         raise WorkflowInvalid(f"任务总预算超过账户上限 ¥{account_config.total_budget_limit}")
-    configured_daily = _money(strategy.rule_config.get("daily_budget", 0))
-    if configured_daily <= 0:
-        raise WorkflowInvalid("策略尚未配置有效的每日预算")
     if total < daily:
         raise WorkflowInvalid("任务总预算不能低于每日预算")
 
