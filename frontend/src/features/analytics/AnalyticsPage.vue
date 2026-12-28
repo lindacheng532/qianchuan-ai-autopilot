@@ -3,8 +3,9 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
 import { getPlanAnalytics, getMetricSnapshots, getProductAnalytics } from '../../services/api/analytics'
+import { linkPlanProduct } from '../../services/api/plans'
 import { formatTime, money, roiText, utcTimestamp } from '../../utils/formatters'
-import type { Account, AnalyticsData, MetricSnapshotData, ProductAnalyticsData } from '../../types/domain'
+import type { Account, AnalyticsData, AnalyticsPlan, MetricSnapshotData, ProductAnalyticsData } from '../../types/domain'
 import { getErrorMessage } from '../../utils/errors'
 
 const props = defineProps<{
@@ -15,6 +16,7 @@ const props = defineProps<{
 const analyticsLoading = ref(false)
 const analyticsData = ref<AnalyticsData | null>(null)
 const productAnalyticsData = ref<ProductAnalyticsData | null>(null)
+const planProductSelection = ref<Record<number, number | null>>({})
 const analyticsAccountFilter = ref<number | null>(null)
 const analyticsStatusFilter = ref('ALL')
 const snapshotLoading = ref(false)
@@ -41,6 +43,7 @@ async function loadAnalytics() {
     ])
     analyticsData.value = planData
     productAnalyticsData.value = productData
+    planProductSelection.value = Object.fromEntries(planData.plans.map(plan => [plan.id, plan.product_id ?? null]))
     const availablePlans = analyticsData.value?.plans || []
     if (!availablePlans.some(plan => plan.id === snapshotPlanFilter.value)) {
       snapshotPlanFilter.value = availablePlans[0]?.id ?? null
@@ -50,6 +53,18 @@ async function loadAnalytics() {
     ElMessage.error(getErrorMessage(error, '读取经营分析失败'))
   } finally {
     analyticsLoading.value = false
+  }
+}
+
+
+async function savePlanProductAssociation(plan: AnalyticsPlan) {
+  const productId = planProductSelection.value[plan.id] ?? null
+  try {
+    await linkPlanProduct(plan.id, productId)
+    ElMessage.success('商品关联已更新')
+    await loadAnalytics()
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '更新商品关联失败'))
   }
 }
 
@@ -176,6 +191,18 @@ onBeforeUnmount(() => {
           <el-table class="data-table" :fit="true" height="520" :data="analyticsData.plans" stripe empty-text="暂无计划数据">
             <el-table-column label="计划" min-width="210"><template #default="scope"><div class="plan-cell"><strong>{{ scope.row.plan_name }}</strong><span>{{ scope.row.plan_id }} · {{ scope.row.product_name }}</span></div></template></el-table-column>
             <el-table-column prop="account_name" label="账户" min-width="125" />
+
+            <el-table-column label="关联商品" min-width="220">
+              <template #default="scope">
+                <div class="inline-actions">
+                  <el-select v-model="planProductSelection[scope.row.id]" clearable placeholder="选择商品" size="small" style="width: 160px">
+                    <el-option v-for="product in productAnalyticsData?.items || []" :key="product.product_id" :label="product.product_name" :value="product.product_id" />
+                  </el-select>
+                  <el-button size="small" :disabled="(planProductSelection[scope.row.id] ?? null) === (scope.row.product_id ?? null)" @click="savePlanProductAssociation(scope.row)">保存</el-button>
+                </div>
+              </template>
+            </el-table-column>
+
             <el-table-column label="状态" width="95"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
             <el-table-column label="消耗" width="110" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
             <el-table-column label="成交金额" width="115" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
