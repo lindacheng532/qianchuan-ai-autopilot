@@ -105,15 +105,15 @@ def test_product_center_end_to_end_api_workflow(db_session, monkeypatch):
         "external_product_id": "MANUAL-PRODUCT-001",
         "product_name": "不允许手动创建的商品",
     })
-    assert response.status_code == 404
+    assert response.status_code == 405
 
     response = client.patch(f"{base}/products/{product_id}", json={"status": "INACTIVE"})
-    assert response.status_code == 404
+    assert response.status_code == 405
 
     response = client.post(f"{base}/stores/{store_id}/products/{product_id}", json={})
-    assert response.status_code == 404
+    assert response.status_code == 405
     response = client.delete(f"{base}/stores/{store_id}/products/{product_id}")
-    assert response.status_code == 404
+    assert response.status_code == 405
 
     response = client.get(f"{base}/stores/{store_id}/products")
     assert response.status_code == 200, response.text
