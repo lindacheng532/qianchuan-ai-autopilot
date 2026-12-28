@@ -6,7 +6,7 @@ import type {
   DeliveryProduct, DeliveryStrategy, DeliveryStrategyProduct, StrategyCreatePayload,
 } from '../../types/delivery'
 import {
-  addStrategyProduct, changeDeliveryStrategyStatus, createDeliveryStrategy, getDeliveryAccountConfig,
+  addStrategyProduct, changeDeliveryStrategyStatus, createDeliveryStrategy, deleteDeliveryStrategy, getDeliveryAccountConfig,
   getDeliveryProducts, getDeliveryStrategies, getProductAccountLinks,
   getStrategyProducts, removeStrategyProduct, updateDeliveryStrategy,
   updateStrategyProduct,
@@ -189,6 +189,27 @@ async function changeStatus(strategy: DeliveryStrategy, status: 'ACTIVE' | 'PAUS
   }
 }
 
+async function deleteStrategy(strategy: DeliveryStrategy) {
+  try {
+    await ElMessageBox.confirm(
+      `确定删除策略「${strategy.name}」吗？仅允许删除没有关联投放任务的非运行中策略，此操作不可恢复。`,
+      '删除投放策略',
+      { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'warning' },
+    )
+    await deleteDeliveryStrategy(strategy.id)
+    ElMessage.success('投放策略已删除')
+    if (selectedStrategyId.value === strategy.id) {
+      selectedStrategyId.value = null
+      strategyProducts.value = []
+    }
+    await loadStrategies()
+  } catch (error: unknown) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(getErrorMessage(error, '删除投放策略失败'))
+    }
+  }
+}
+
 async function openProductDialog() {
   if (!selectedStrategy.value) return
   selectedProductId.value = null
@@ -342,6 +363,7 @@ onMounted(() => {
                   <el-dropdown-item v-if="selectedStrategy.status === 'DRAFT' || selectedStrategy.status === 'PAUSED'" :disabled="activeProductCount === 0" @click="changeStatus(selectedStrategy, 'ACTIVE')">启用策略</el-dropdown-item>
                   <el-dropdown-item v-if="selectedStrategy.status === 'ACTIVE'" @click="changeStatus(selectedStrategy, 'PAUSED')">暂停策略</el-dropdown-item>
                   <el-dropdown-item v-if="selectedStrategy.status !== 'ARCHIVED'" divided @click="changeStatus(selectedStrategy, 'ARCHIVED')">归档策略</el-dropdown-item>
+                  <el-dropdown-item v-if="selectedStrategy.status !== 'ACTIVE'" divided @click="deleteStrategy(selectedStrategy)">删除策略</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
