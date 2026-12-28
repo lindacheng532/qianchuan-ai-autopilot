@@ -112,13 +112,20 @@ def test_manual_mode_requires_human_decision(db_session, account):
     assert execution.status == "SUCCEEDED"
 
 
-def test_task_budget_cannot_exceed_strategy_daily_limit(db_session, account):
+def test_task_daily_budget_defaults_from_strategy_and_can_be_adjusted_within_account_limit(db_session, account):
     strategy, _ = _active_strategy(db_session, account, "AI_AUTO")
-    with pytest.raises(workflow.WorkflowInvalid, match="不能超过策略预算上限"):
-        workflow.create_task(db_session, {
-            "strategy_id": strategy.id, "total_budget": Decimal("1200"),
-            "daily_budget": Decimal("600"), "allocation_mode": "PRIORITY",
-        })
+    task = workflow.create_task(db_session, {
+        "strategy_id": strategy.id, "total_budget": Decimal("1200"),
+        "allocation_mode": "PRIORITY",
+    })
+    assert workflow.get_budget_plan(db_session, task.id).daily_budget == Decimal("500.00")
+
+    strategy, _ = _active_strategy(db_session, account, "AI_ASSISTED")
+    adjusted_task = workflow.create_task(db_session, {
+        "strategy_id": strategy.id, "total_budget": Decimal("1200"),
+        "daily_budget": Decimal("600"), "allocation_mode": "PRIORITY",
+    })
+    assert workflow.get_budget_plan(db_session, adjusted_task.id).daily_budget == Decimal("600.00")
 
 
 def test_manual_allocations_cannot_exceed_total_budget(db_session, account):
@@ -135,7 +142,7 @@ def test_manual_allocations_cannot_exceed_total_budget(db_session, account):
 
 
 
-def test_budget_plan_adjustment_records_audit_and_respects_strategy_limit(db_session, account):
+def test_budget_plan_adjustment_records_audit_and_respects_account_limit(db_session, account):
     strategy, _ = _active_strategy(db_session, account, "AI_ASSISTED")
     task = _create_task(db_session, strategy)
     plan = workflow.update_budget_plan(db_session, task.id, {
@@ -151,10 +158,10 @@ def test_budget_plan_adjustment_records_audit_and_respects_strategy_limit(db_ses
     ).all()
     assert len(adjustments) == 2
 
-    with pytest.raises(workflow.WorkflowInvalid, match="策略预算上限"):
-        workflow.update_budget_plan(db_session, task.id, {
-            "daily_budget": Decimal("600.00"), "reason": "超出策略上限",
-        })
+    updated = workflow.update_budget_plan(db_session, task.id, {
+        "daily_budget": Decimal("600.00"), "reason": "调整每日预算",
+    })
+    assert updated.daily_budget == Decimal("600.00")
 
 
 
