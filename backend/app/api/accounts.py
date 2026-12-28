@@ -232,6 +232,12 @@ def bind_discovered_store(
         if login_account.authorization_status != "AUTHORIZED":
             raise HTTPException(status_code=403, detail="请先完成官方 OAuth 授权")
         raise HTTPException(status_code=501, detail="官方店铺绑定接口尚未接入")
+    allowed_store_ids = {
+        f"MOCK-{login_account.id}-STORE-001",
+        f"MOCK-{login_account.id}-STORE-002",
+    }
+    if payload.external_store_id not in allowed_store_ids:
+        raise HTTPException(status_code=422, detail="只能绑定当前登录账号获取到的店铺")
     store = db.scalar(select(Store).where(
         Store.platform == login_account.platform,
         Store.external_store_id == payload.external_store_id,
