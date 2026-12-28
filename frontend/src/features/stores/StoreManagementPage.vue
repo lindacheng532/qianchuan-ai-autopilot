@@ -93,9 +93,6 @@ async function syncProducts(store: AccountStore) {
   } finally { saving.value = false }
 }
 
-function dateText(value: string) {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
 </script>
 
 <template>
@@ -162,7 +159,6 @@ function dateText(value: string) {
         <el-table-column label="数据来源" width="100">
           <template #default="scope"><el-tag :type="scope.row.is_mock ? 'warning' : 'success'">{{ scope.row.is_mock ? 'Mock' : '真实数据' }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="更新时间" min-width="155"><template #default="scope">{{ dateText(scope.row.updated_at || scope.row.created_at) }}</template></el-table-column>
         <el-table-column label="操作" width="190" fixed="right">
           <template #default="scope"><div class="store-row-actions">
             <el-button link type="primary" :loading="saving" @click="syncProducts(scope.row)">同步商品</el-button>
