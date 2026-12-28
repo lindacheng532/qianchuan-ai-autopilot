@@ -72,3 +72,97 @@ def test_analytics_empty_result_is_well_formed(db_session):
     assert result["summary"]["overall_roi"] is None
     assert result["accounts"] == []
     assert result["plans"] == []
+
+def test_product_analytics_joins_store_cost_and_linked_ad_plan(db_session, account, plan):
+    from app.models import (
+        AccountProduct,
+        Product,
+        ProductCost,
+        QianchuanLoginAccount,
+        Store,
+        StoreProduct,
+    )
+    from app.api.analytics import get_product_business_analytics
+
+    login = QianchuanLoginAccount(
+        login_name="analytics-login",
+        display_name="经营分析测试登录",
+        is_mock=True,
+    )
+    db_session.add(login)
+    db_session.flush()
+    store = Store(
+        platform="QIANCHUAN",
+        external_store_id="STORE-ANALYTICS-001",
+        store_name="经营分析测试店铺",
+        login_account_id=login.id,
+        status="ACTIVE",
+        is_mock=True,
+    )
+    product = Product(
+        platform="QIANCHUAN",
+        external_product_id="PRODUCT-ANALYTICS-001",
+        product_name="经营分析测试商品",
+        category="测试分类",
+        status="ACTIVE",
+        is_mock=True,
+    )
+    db_session.add_all([store, product])
+    db_session.flush()
+    db_session.add(StoreProduct(
+        store_id=store.id,
+        product_id=product.id,
+        listing_status="ACTIVE",
+    ))
+    db_session.add(AccountProduct(
+        account_id=account.id,
+        product_id=product.id,
+        status="ACTIVE",
+    ))
+    plan.product_id = product.id
+    db_session.add(ProductCost(
+        product_id=product.id,
+        version=1,
+        purchase_cost=Decimal("20.00"),
+        packaging_cost=Decimal("2.00"),
+        shipping_cost=Decimal("3.00"),
+        platform_commission_rate=Decimal("0.05000"),
+        other_cost=Decimal("1.00"),
+        effective_from=datetime.utcnow() - timedelta(days=1),
+        effective_to=None,
+    ))
+    db_session.commit()
+
+    result = get_product_business_analytics(account_id=account.id, db=db_session)
+
+    assert result["summary"]["product_count"] == 1
+    assert result["summary"]["products_with_cost"] == 1
+    item = result["items"][0]
+    assert item["product_name"] == "经营分析测试商品"
+    assert item["plan_count"] == 1
+    assert item["spend"] == Decimal("200.00")
+    assert item["revenue"] == Decimal("200.00")
+    assert item["direct_unit_cost"] == Decimal("26.00")
+    assert item["platform_commission_rate"] == Decimal("0.05000")
+    assert item["stores"][0]["store_name"] == "经营分析测试店铺"
+    assert item["sales_metrics_available"] is False
+    assert result["read_only"] is True
+
+
+def test_product_analytics_does_not_invent_sales_metrics_or_include_unlinked_products(db_session):
+    from app.models import Product
+    from app.api.analytics import get_product_business_analytics
+
+    db_session.add(Product(
+        platform="QIANCHUAN",
+        external_product_id="PRODUCT-UNLINKED",
+        product_name="未关联店铺的商品",
+        is_mock=True,
+    ))
+    db_session.commit()
+
+    result = get_product_business_analytics(db=db_session)
+
+    assert result["items"] == []
+    assert result["summary"]["product_count"] == 0
+    assert result["sales_metrics_available"] is False
