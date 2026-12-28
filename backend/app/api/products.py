@@ -87,6 +87,26 @@ def update_store(store_id: int, payload: StoreUpdate, db: Session = Depends(get_
         _raise_domain_error(exc)
 
 
+@router.post("/stores/{store_id}/sync-products", response_model=list[StoreProductDetailOut])
+def sync_store_products(store_id: int, db: Session = Depends(get_db)):
+    try:
+        rows = service.sync_mock_store_products(db, store_id)
+        _commit(db)
+        return [
+            {
+                **{key: getattr(link, key) for key in (
+                    "id", "store_id", "product_id", "external_listing_id",
+                    "listing_status", "listed_at", "unlisted_at", "created_at"
+                )},
+                "product": product,
+            }
+            for link, product in rows
+        ]
+    except service.ProductCenterError as exc:
+        db.rollback()
+        _raise_domain_error(exc)
+
+
 @router.get("/stores/{store_id}/products", response_model=list[StoreProductDetailOut])
 def list_store_products(store_id: int, db: Session = Depends(get_db)):
     try:
