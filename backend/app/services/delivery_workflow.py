@@ -227,6 +227,14 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
     decision = None
     if strategy.decision_mode in {"AI_AUTO", "AI_ASSISTED"}:
         status = "APPROVED" if strategy.decision_mode == "AI_AUTO" else "PENDING_REVIEW"
+        allocation_snapshot = [
+            {
+                "task_product_id": task_product.id,
+                "product_name": task_product.product_name_snapshot,
+                "allocated_budget": str(amount),
+            }
+            for (task_product, _), amount in zip(task_products, allocations)
+        ]
         decision = DeliveryDecision(
             task_id=task.id, decision_type="START", decision_source="AI",
             status=status,
@@ -234,6 +242,7 @@ def create_task(db: Session, values: dict) -> DeliveryTask:
                 "action": "START", "daily_budget": str(daily),
                 "total_budget": str(total), "allocation_mode": plan.allocation_mode,
                 "product_count": len(task_products),
+                "product_allocations": allocation_snapshot,
             },
             reasoning="基于策略配置、有效商品和预算边界生成的规则型模拟建议。",
             metrics_snapshot={"is_mock": True, "strategy_version": strategy.version},
