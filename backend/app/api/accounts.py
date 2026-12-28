@@ -30,6 +30,11 @@ def _login_account_or_404(db: Session, login_account_id: int) -> QianchuanLoginA
     return row
 
 
+@router.get("/stores", response_model=list[LoginAccountStoreOut])
+def list_account_stores(db: Session = Depends(get_db)):
+    return db.scalars(select(Store).order_by(Store.id.desc())).all()
+
+
 @router.get("", response_model=list[AccountOut])
 def list_accounts(db: Session = Depends(get_db)):
     return db.scalars(select(AdvertiserAccount).order_by(AdvertiserAccount.id)).all()
