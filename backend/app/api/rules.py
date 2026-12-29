@@ -9,7 +9,7 @@ from app.schemas.rules import RuleCreate, RuleOut, RuleUpdate
 router = APIRouter(prefix="/rules", tags=["rules"])
 
 
-def _validate_scope(db: Session, account_ids: list[int] | None, ad_plan_ids: list[int] | None) -> None:
+def _validate_scope(db: Session, account_ids: list[int] | None, ad_plan_ids: list[int] | None, is_mock: bool) -> None:
     account_ids = sorted(set(account_ids or []))
     ad_plan_ids = sorted(set(ad_plan_ids or []))
     if account_ids:
@@ -23,6 +23,9 @@ def _validate_scope(db: Session, account_ids: list[int] | None, ad_plan_ids: lis
         missing = set(ad_plan_ids) - found_ids
         if missing:
             raise HTTPException(status_code=422, detail=f"广告计划不存在：{sorted(missing)}")
+        wrong_source = [plan.id for plan in plans if plan.is_mock != is_mock]
+        if wrong_source:
+            raise HTTPException(status_code=422, detail=f"所选计划的数据来源与规则不一致：{wrong_source}")
         if account_ids:
             invalid = [plan.id for plan in plans if plan.account_id not in account_ids]
             if invalid:
@@ -50,7 +53,7 @@ def create_rule(payload: RuleCreate, db: Session = Depends(get_db)):
     if payload.auto_execute:
         raise HTTPException(status_code=422, detail="当前开发阶段禁止开启自动执行")
     values = _normalize_scope(payload)
-    _validate_scope(db, values["account_ids"], values["ad_plan_ids"])
+    _validate_scope(db, values["account_ids"], values["ad_plan_ids"], values["is_mock"])
     rule = MonitorRule(**values)
     db.add(rule)
     db.commit()
