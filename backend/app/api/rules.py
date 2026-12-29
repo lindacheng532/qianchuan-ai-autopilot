@@ -47,6 +47,11 @@ def _normalize_scope(payload: RuleCreate | RuleUpdate) -> dict:
     return values
 
 
+def _validate_execution_mode(is_mock: bool, auto_execute: bool) -> None:
+    if auto_execute and not is_mock:
+        raise HTTPException(status_code=422, detail="真实平台规则禁止自动执行；自动执行仅限 Mock 沙箱。")
+
+
 @router.get("", response_model=list[RuleOut])
 def list_rules(db: Session = Depends(get_db)):
     return db.scalars(select(MonitorRule).order_by(MonitorRule.priority.asc(), MonitorRule.id.asc())).all()
@@ -57,9 +62,8 @@ def create_rule(payload: RuleCreate, db: Session = Depends(get_db)):
     if payload.roi_operator not in {"LT", "LTE", "GT", "GTE"}:
         raise HTTPException(status_code=422, detail="roi_operator 仅支持 LT/LTE/GT/GTE")
     if payload.action_type != "PAUSE":
-        raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 告警动作")
-    if payload.auto_execute:
-        raise HTTPException(status_code=422, detail="当前开发阶段禁止开启自动执行")
+        raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 动作")
+    _validate_execution_mode(payload.is_mock, payload.auto_execute)
     values = _normalize_scope(payload)
     _validate_scope(db, values["account_ids"], values["ad_plan_ids"], values["is_mock"])
     rule = MonitorRule(**values)
@@ -77,9 +81,8 @@ def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)
     if payload.roi_operator not in {"LT", "LTE", "GT", "GTE"}:
         raise HTTPException(status_code=422, detail="roi_operator 仅支持 LT/LTE/GT/GTE")
     if payload.action_type != "PAUSE":
-        raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 告警动作")
-    if payload.auto_execute:
-        raise HTTPException(status_code=422, detail="当前开发阶段禁止开启自动执行")
+        raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 动作")
+    _validate_execution_mode(payload.is_mock, payload.auto_execute)
     values = _normalize_scope(payload)
     _validate_scope(db, values["account_ids"], values["ad_plan_ids"], values["is_mock"])
     for key, value in values.items():
