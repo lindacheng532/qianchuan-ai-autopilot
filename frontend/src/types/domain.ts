@@ -29,7 +29,7 @@ export interface RulePayload {
   roi_threshold: number
   action_type: string
   enabled: boolean
-  auto_execute: false
+  auto_execute: boolean
   data_max_age_minutes: number
   cooldown_minutes: number
   priority: number
