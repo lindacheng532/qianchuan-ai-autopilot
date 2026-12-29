@@ -42,6 +42,43 @@ def apply_mock_funnel_metrics(plan: AdPlan) -> None:
     plan.conversion_orders = orders
 
 
+def apply_mock_funnel_increment(plan: AdPlan, spend_increment: Decimal, refreshed_at: datetime) -> None:
+    """Add time-of-day weighted traffic to a Mock plan's cumulative counters."""
+    if spend_increment <= 0:
+        return
+    seed = sum(ord(char) for char in plan.plan_id)
+    impressions_per_yuan = 110 + seed % 51
+    ctr = Decimal(20 + seed % 20) / Decimal("1000")
+    conversion_rate = Decimal(30 + seed % 31) / Decimal("1000")
+
+    hour = refreshed_at.hour
+    if 0 <= hour < 6:
+        time_factor = Decimal("0.60")
+    elif 6 <= hour < 10:
+        time_factor = Decimal("0.85")
+    elif 10 <= hour < 14:
+        time_factor = Decimal("1.20")
+    elif 14 <= hour < 18:
+        time_factor = Decimal("1.00")
+    elif 18 <= hour < 22:
+        time_factor = Decimal("1.30")
+    else:
+        time_factor = Decimal("0.75")
+
+    added_impressions = int(
+        (spend_increment * impressions_per_yuan * time_factor).to_integral_value(rounding=ROUND_HALF_UP)
+    )
+    added_clicks = int((Decimal(added_impressions) * ctr).to_integral_value(rounding=ROUND_HALF_UP))
+    plan.impressions = int(plan.impressions or 0) + added_impressions
+    plan.clicks = int(plan.clicks or 0) + added_clicks
+    plan.conversion_orders = max(
+        int(plan.conversion_orders or 0),
+        int((Decimal(plan.clicks) * conversion_rate).to_integral_value(rounding=ROUND_HALF_UP)),
+    )
+    plan.clicks = max(plan.clicks, plan.conversion_orders)
+    plan.impressions = max(plan.impressions, plan.clicks)
+
+
 def refresh_mock_plan_metrics(
     db: Session,
     refreshed_at: datetime | None = None,
@@ -75,8 +112,16 @@ def refresh_mock_plan_metrics(
             totals["recent_plans_skipped"] += 1
             continue
 
+        current_spend = Decimal(plan.spend or 0)
+        if (
+            current_spend > 0
+            and int(plan.impressions or 0) == 0
+            and int(plan.clicks or 0) == 0
+            and int(plan.conversion_orders or 0) == 0
+        ):
+            apply_mock_funnel_metrics(plan)
+
         if plan.status == "RUNNING":
-            current_spend = Decimal(plan.spend or 0)
             spend_increment = SPEND_INCREMENT
             if plan.daily_budget is not None:
                 remaining_budget = max(Decimal("0"), Decimal(plan.daily_budget) - current_spend)
@@ -92,9 +137,9 @@ def refresh_mock_plan_metrics(
                 spend = Decimal(plan.spend)
                 revenue = Decimal(plan.revenue)
                 plan.roi = (revenue / spend).quantize(ROI_QUANTUM) if spend > 0 else Decimal("0")
+                apply_mock_funnel_increment(plan, spend_increment, now)
                 totals["running_plans_advanced"] += 1
 
-        apply_mock_funnel_metrics(plan)
         # Paused Mock plans still receive a fresh source timestamp, but their
         # cumulative delivery metrics remain unchanged apart from initial backfill.
         plan.data_updated_at = now
