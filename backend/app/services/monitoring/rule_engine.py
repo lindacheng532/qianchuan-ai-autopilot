@@ -51,6 +51,29 @@ def _metric_context(plan: AdPlan) -> dict:
     }
 
 
+def _effect_snapshot(plan: AdPlan) -> dict:
+    return {
+        "status": plan.status,
+        "daily_budget": str(plan.daily_budget) if plan.daily_budget is not None else None,
+        "spend": str(plan.spend),
+        "revenue": str(plan.revenue),
+        "roi": str(plan.roi),
+        "impressions": int(plan.impressions or 0),
+        "clicks": int(plan.clicks or 0),
+        "conversion_orders": int(plan.conversion_orders or 0),
+    }
+
+
+def _effect_tracking(before: dict, after_action: dict) -> dict:
+    return {
+        "status": "PENDING",
+        "observation_minutes": 60,
+        "observe_after": (utc_now() + timedelta(minutes=60)).isoformat(),
+        "before": before,
+        "after_action": after_action,
+    }
+
+
 def _execute_mock_action(db: Session, plan: AdPlan, account, rule: MonitorRule) -> tuple[str, str]:
     """Execute one fail-closed Mock action and return an accurate outcome/message."""
     if not (rule.auto_execute and rule.is_mock and plan.is_mock and account.is_mock):
@@ -60,6 +83,7 @@ def _execute_mock_action(db: Session, plan: AdPlan, account, rule: MonitorRule) 
 
     metrics = _metric_context(plan)
     if rule.action_type == "PAUSE":
+        before_effect = _effect_snapshot(plan)
         previous_status = plan.status
         plan.status = "PAUSED"
         db.add(OperationLog(
@@ -79,6 +103,7 @@ def _execute_mock_action(db: Session, plan: AdPlan, account, rule: MonitorRule) 
                 "previous_status": previous_status,
                 "new_status": plan.status,
                 "is_mock": True,
+                "effect_tracking": _effect_tracking(before_effect, _effect_snapshot(plan)),
             },
         ))
         return "SUCCESS", "已执行 Mock 自动暂停。"
@@ -99,6 +124,7 @@ def _execute_mock_action(db: Session, plan: AdPlan, account, rule: MonitorRule) 
         if new_budget >= previous_budget:
             return "SKIPPED_NO_CHANGE", "触发条件已满足，但计算后的预算没有下降，本次未执行调整。"
 
+        before_effect = _effect_snapshot(plan)
         plan.daily_budget = new_budget
         db.add(OperationLog(
             account_id=account.id,
@@ -119,6 +145,7 @@ def _execute_mock_action(db: Session, plan: AdPlan, account, rule: MonitorRule) 
                 "decrease_percent": str(rule.budget_decrease_percent),
                 "minimum_daily_budget": str(minimum_budget),
                 "is_mock": True,
+                "effect_tracking": _effect_tracking(before_effect, _effect_snapshot(plan)),
             },
         ))
         return "SUCCESS", f"已执行 Mock 自动降预算：¥{previous_budget} → ¥{new_budget}。"
