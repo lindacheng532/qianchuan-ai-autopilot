@@ -56,7 +56,7 @@ def _execute_mock_action(db: Session, plan: AdPlan, account, rule: MonitorRule) 
     if not (rule.auto_execute and rule.is_mock and plan.is_mock and account.is_mock):
         if rule.auto_execute:
             return "BLOCKED_SOURCE", "自动执行被安全保护拦截：规则、计划和账户必须全部属于 Mock。"
-        return "ALERT_ONLY", "当前仅生成告警，自动执行未开启。"
+        return "ALERT_ONLY", "当前仅生成告警，不执行真实暂停或其他真实平台操作；自动执行未开启。"
 
     metrics = _metric_context(plan)
     if rule.action_type == "PAUSE":
