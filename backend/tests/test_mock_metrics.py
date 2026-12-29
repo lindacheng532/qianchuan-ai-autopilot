@@ -150,7 +150,7 @@ def test_mock_traffic_is_higher_during_simulated_peak_hours(db_session, plan):
 
     daytime = AdPlan(
         account_id=plan.account_id,
-        plan_id="PLAN-DAYTIME",
+        plan_id="PLAN-TRAFFIC-COMPARE",
         plan_name="白天流量",
         spend=Decimal("0.00"),
         revenue=Decimal("0.00"),
@@ -158,7 +158,7 @@ def test_mock_traffic_is_higher_during_simulated_peak_hours(db_session, plan):
     )
     nighttime = AdPlan(
         account_id=plan.account_id,
-        plan_id="PLAN-NIGHTTIME",
+        plan_id="PLAN-TRAFFIC-COMPARE",
         plan_name="夜间流量",
         spend=Decimal("0.00"),
         revenue=Decimal("0.00"),
