@@ -146,7 +146,7 @@ def test_mock_funnel_metrics_are_stable_and_scale_with_spend(db_session, plan):
 
 
 def test_mock_traffic_is_higher_during_simulated_peak_hours(db_session, plan):
-    from app.services.mock_metrics import apply_mock_funnel_increment
+    from app.services.mock_data.metrics import apply_mock_funnel_increment
 
     daytime = AdPlan(
         account_id=plan.account_id,
