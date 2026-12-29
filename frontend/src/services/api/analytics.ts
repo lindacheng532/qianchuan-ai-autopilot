@@ -4,6 +4,7 @@ import type { AnalyticsData, MetricSnapshotData, ProductAnalyticsData } from '..
 export interface AnalyticsFilters {
   account_id?: number
   status?: string
+  is_mock?: boolean
 }
 
 export interface SnapshotFilters {
@@ -12,6 +13,7 @@ export interface SnapshotFilters {
   start_at: string
   end_at: string
   limit: number
+  is_mock?: boolean
 }
 
 export async function getPlanAnalytics(params: AnalyticsFilters): Promise<AnalyticsData> {
@@ -22,6 +24,6 @@ export async function getMetricSnapshots(params: SnapshotFilters): Promise<Metri
   return (await http.get<MetricSnapshotData>('/api/v1/analytics/snapshots', { params })).data
 }
 
-export async function getProductAnalytics(params: { account_id?: number; status?: string }): Promise<ProductAnalyticsData> {
+export async function getProductAnalytics(params: { account_id?: number; status?: string; is_mock?: boolean }): Promise<ProductAnalyticsData> {
   return (await http.get<ProductAnalyticsData>('/api/v1/analytics/products', { params })).data
 }
