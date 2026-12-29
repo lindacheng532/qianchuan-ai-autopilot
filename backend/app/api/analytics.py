@@ -23,6 +23,7 @@ def _roi(revenue: Decimal, spend: Decimal) -> Decimal | None:
 def get_plan_business_analytics(
     account_id: int | None = None,
     status: str | None = None,
+    is_mock: bool = True,
     db: Session = Depends(get_db),
 ):
     """Read-only account and plan performance summary for current stored windows."""
@@ -31,6 +32,7 @@ def get_plan_business_analytics(
         .join(AdvertiserAccount, AdvertiserAccount.id == AdPlan.account_id)
         .order_by(AdPlan.account_id, AdPlan.spend.desc(), AdPlan.id)
     )
+    query = query.where(AdPlan.is_mock.is_(is_mock))
     if account_id is not None:
         if account_id < 1:
             raise HTTPException(status_code=422, detail="account_id 必须大于 0")
@@ -124,6 +126,7 @@ def get_metric_snapshots(
     start_at: datetime | None = None,
     end_at: datetime | None = None,
     limit: int = 1000,
+    is_mock: bool = True,
     db: Session = Depends(get_db),
 ):
     """Return raw historical observations; no cumulative-to-increment conversion is performed."""
@@ -148,9 +151,14 @@ def get_metric_snapshots(
         .join(AdPlan, AdPlan.id == MetricSnapshot.ad_plan_id)
         .where(MetricSnapshot.captured_at >= start_at, MetricSnapshot.captured_at <= end_at)
     )
+    query = query.where(MetricSnapshot.is_mock.is_(is_mock))
     count_query = (
         select(func.count(MetricSnapshot.id))
-        .where(MetricSnapshot.captured_at >= start_at, MetricSnapshot.captured_at <= end_at)
+        .where(
+            MetricSnapshot.captured_at >= start_at,
+            MetricSnapshot.captured_at <= end_at,
+            MetricSnapshot.is_mock.is_(is_mock),
+        )
     )
     if account_id is not None:
         query = query.where(MetricSnapshot.account_id == account_id)
@@ -204,6 +212,7 @@ def get_metric_snapshots(
 def get_product_business_analytics(
     account_id: int | None = None,
     status: str | None = None,
+    is_mock: bool = True,
     db: Session = Depends(get_db),
 ):
     """Aggregate linked product, ad-plan, store, and currently effective cost data.
@@ -231,7 +240,11 @@ def get_product_business_analytics(
         select(Product)
         .join(StoreProduct, StoreProduct.product_id == Product.id)
         .join(Store, Store.id == StoreProduct.store_id)
-        .where(Store.login_account_id.is_not(None))
+        .where(
+            Store.login_account_id.is_not(None),
+            Store.is_mock.is_(is_mock),
+            Product.is_mock.is_(is_mock),
+        )
         .distinct()
         .order_by(Product.id.desc())
     )
@@ -292,7 +305,7 @@ def get_product_business_analytics(
             func.sum(AdPlan.revenue),
             func.max(AdPlan.is_mock),
         )
-        .where(AdPlan.product_id.in_(product_ids))
+        .where(AdPlan.product_id.in_(product_ids), AdPlan.is_mock.is_(is_mock))
         .group_by(AdPlan.product_id)
     )
     if account_id is not None:
