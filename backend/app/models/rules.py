@@ -21,6 +21,7 @@ class MonitorRule(Base):
     action_type: Mapped[str] = mapped_column(String(24), default="PAUSE")
     enabled: Mapped[bool] = mapped_column(default=True)
     auto_execute: Mapped[bool] = mapped_column(default=False)
+    is_mock: Mapped[bool] = mapped_column(default=True)
     data_max_age_minutes: Mapped[int] = mapped_column(Integer, default=30)
     cooldown_minutes: Mapped[int] = mapped_column(Integer, default=60)
     priority: Mapped[int] = mapped_column(Integer, default=100)
