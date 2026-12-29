@@ -91,6 +91,9 @@ async function saveMockData() {
         <el-table-column label="状态" width="105">
           <template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template>
         </el-table-column>
+        <el-table-column label="展现量" width="105" align="right"><template #default="scope">{{ (scope.row.impressions ?? 0).toLocaleString() }}</template></el-table-column>
+        <el-table-column label="点击量" width="95" align="right"><template #default="scope">{{ (scope.row.clicks ?? 0).toLocaleString() }}</template></el-table-column>
+        <el-table-column label="转化订单" width="100" align="right"><template #default="scope">{{ (scope.row.conversion_orders ?? 0).toLocaleString() }}</template></el-table-column>
         <el-table-column label="消耗" width="115" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
         <el-table-column label="成交金额" width="120" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
         <el-table-column label="ROI" width="95" align="right">
