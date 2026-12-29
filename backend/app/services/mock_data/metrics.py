@@ -8,7 +8,7 @@ from app.models import AdPlan
 
 MOCK_METRIC_REFRESH_INTERVAL_MINUTES = 10
 SPEND_INCREMENT = Decimal("1.00")
-REVENUE_INCREMENT = Decimal("1.50")
+REVENUE_PER_SPEND = Decimal("1.50")
 ROI_QUANTUM = Decimal("0.0001")
 
 
@@ -34,6 +34,8 @@ def refresh_mock_plan_metrics(
         "plans_refreshed": 0,
         "running_plans_advanced": 0,
         "recent_plans_skipped": 0,
+        "budget_limited_plans": 0,
+        "budget_exhausted_plans": 0,
     }
 
     plans = db.scalars(
@@ -50,12 +52,23 @@ def refresh_mock_plan_metrics(
             continue
 
         if plan.status == "RUNNING":
-            plan.spend = Decimal(plan.spend or 0) + SPEND_INCREMENT
-            plan.revenue = Decimal(plan.revenue or 0) + REVENUE_INCREMENT
-            spend = Decimal(plan.spend)
-            revenue = Decimal(plan.revenue)
-            plan.roi = (revenue / spend).quantize(ROI_QUANTUM) if spend > 0 else Decimal("0")
-            totals["running_plans_advanced"] += 1
+            current_spend = Decimal(plan.spend or 0)
+            spend_increment = SPEND_INCREMENT
+            if plan.daily_budget is not None:
+                remaining_budget = max(Decimal("0"), Decimal(plan.daily_budget) - current_spend)
+                spend_increment = min(SPEND_INCREMENT, remaining_budget)
+                if spend_increment < SPEND_INCREMENT:
+                    totals["budget_limited_plans"] += 1
+                if spend_increment == 0:
+                    totals["budget_exhausted_plans"] += 1
+            if spend_increment > 0:
+                revenue_increment = (spend_increment * REVENUE_PER_SPEND).quantize(Decimal("0.01"))
+                plan.spend = current_spend + spend_increment
+                plan.revenue = Decimal(plan.revenue or 0) + revenue_increment
+                spend = Decimal(plan.spend)
+                revenue = Decimal(plan.revenue)
+                plan.roi = (revenue / spend).quantize(ROI_QUANTUM) if spend > 0 else Decimal("0")
+                totals["running_plans_advanced"] += 1
 
         # Paused Mock plans still receive a fresh source timestamp, but their
         # cumulative delivery metrics remain unchanged.
