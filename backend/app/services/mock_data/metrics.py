@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,6 +11,7 @@ MOCK_METRIC_REFRESH_INTERVAL_MINUTES = 10
 SPEND_INCREMENT = Decimal("1.00")
 REVENUE_INCREMENT = Decimal("1.50")
 ROI_QUANTUM = Decimal("0.0001")
+CHINA_TIMEZONE = ZoneInfo("Asia/Shanghai")
 
 
 def _utc_naive(value: datetime) -> datetime:
@@ -51,7 +53,10 @@ def apply_mock_funnel_increment(plan: AdPlan, spend_increment: Decimal, refreshe
     ctr = Decimal(20 + seed % 20) / Decimal("1000")
     conversion_rate = Decimal(30 + seed % 31) / Decimal("1000")
 
-    hour = refreshed_at.hour
+    if refreshed_at.tzinfo is None:
+        hour = refreshed_at.replace(tzinfo=timezone.utc).astimezone(CHINA_TIMEZONE).hour
+    else:
+        hour = refreshed_at.astimezone(CHINA_TIMEZONE).hour
     if 0 <= hour < 6:
         time_factor = Decimal("0.60")
     elif 6 <= hour < 10:
