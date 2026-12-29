@@ -5,6 +5,7 @@ from app.services.mock_data.metrics import (
     REVENUE_INCREMENT,
     ROI_QUANTUM,
     SPEND_INCREMENT,
+    apply_mock_funnel_metrics,
     refresh_mock_plan_metrics,
 )
 
@@ -13,5 +14,6 @@ __all__ = [
     "REVENUE_INCREMENT",
     "ROI_QUANTUM",
     "SPEND_INCREMENT",
+    "apply_mock_funnel_metrics",
     "refresh_mock_plan_metrics",
 ]
