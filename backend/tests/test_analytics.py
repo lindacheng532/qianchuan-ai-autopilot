@@ -236,3 +236,72 @@ def test_plan_product_link_rejects_product_not_associated_with_plan_account(db_s
         )
 
     assert exc.value.status_code == 422
+
+
+
+def test_plan_analytics_defaults_to_mock_and_can_query_real_source(db_session, account, plan):
+    real_plan = AdPlan(
+        account_id=account.id,
+        plan_id="PLAN-REAL-ANALYTICS",
+        plan_name="真实平台计划",
+        product_name="真实商品",
+        status="RUNNING",
+        spend=Decimal("50.00"),
+        revenue=Decimal("25.00"),
+        roi=Decimal("0.5000"),
+        stat_window="TODAY",
+        data_updated_at=utc_now(),
+        is_mock=False,
+    )
+    db_session.add(real_plan)
+    db_session.flush()
+
+    mock_result = get_plan_business_analytics(db=db_session)
+    real_result = get_plan_business_analytics(db=db_session, is_mock=False)
+
+    assert [item["plan_id"] for item in mock_result["plans"]] == [plan.plan_id]
+    assert [item["plan_id"] for item in real_result["plans"]] == ["PLAN-REAL-ANALYTICS"]
+
+
+def test_snapshot_query_defaults_to_mock_source(db_session, account, plan):
+    from app.models import MetricSnapshot
+    from app.api.analytics import get_metric_snapshots
+
+    now = utc_now()
+    real_plan = AdPlan(
+        account_id=account.id,
+        plan_id="PLAN-REAL-SNAPSHOT",
+        plan_name="真实快照计划",
+        status="RUNNING",
+        spend=Decimal("10.00"),
+        revenue=Decimal("5.00"),
+        roi=Decimal("0.5000"),
+        stat_window="TODAY",
+        data_updated_at=now,
+        is_mock=False,
+    )
+    db_session.add(real_plan)
+    db_session.flush()
+    for current_plan in (plan, real_plan):
+        db_session.add(MetricSnapshot(
+            account_id=account.id,
+            ad_plan_id=current_plan.id,
+            plan_id=current_plan.plan_id,
+            stat_window="TODAY",
+            spend=Decimal("10.00"),
+            revenue=Decimal("5.00"),
+            roi=Decimal("0.5000"),
+            source_updated_at=now,
+            captured_at=now,
+            capture_bucket=now.replace(minute=0, second=0, microsecond=0),
+            quality_status="OK",
+            quality_flags=[],
+            is_mock=current_plan.is_mock,
+        ))
+    db_session.flush()
+
+    mock_result = get_metric_snapshots(db=db_session)
+    real_result = get_metric_snapshots(db=db_session, is_mock=False)
+
+    assert [item["plan_id"] for item in mock_result["items"]] == [plan.plan_id]
+    assert [item["plan_id"] for item in real_result["items"]] == [real_plan.plan_id]
