@@ -81,7 +81,7 @@ def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)
     if payload.auto_execute:
         raise HTTPException(status_code=422, detail="当前开发阶段禁止开启自动执行")
     values = _normalize_scope(payload)
-    _validate_scope(db, values["account_ids"], values["ad_plan_ids"])
+    _validate_scope(db, values["account_ids"], values["ad_plan_ids"], values["is_mock"])
     for key, value in values.items():
         setattr(rule, key, value)
     rule.version += 1
