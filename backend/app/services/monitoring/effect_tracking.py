@@ -40,7 +40,9 @@ def finalize_due_optimization_effects(db: Session, now: datetime | None = None) 
         select(OperationLog).where(
             OperationLog.operation.in_(TRACKED_OPERATIONS),
             OperationLog.result == "SUCCESS",
-        ).order_by(OperationLog.id.asc()).limit(500)
+            OperationLog.detail["is_mock"].as_boolean().is_(True),
+            OperationLog.detail["effect_tracking"]["status"].as_string() == "PENDING",
+        ).order_by(OperationLog.id.asc())
     ).all()
     completed = skipped = 0
 
