@@ -215,6 +215,9 @@ def test_mock_auto_reduce_budget_and_write_audit_log(db_session, plan, rule):
     assert logs[0].detail["previous_daily_budget"] == "500.00"
     assert logs[0].detail["new_daily_budget"] == "400.00"
     assert logs[0].detail["is_mock"] is True
+    assert logs[0].detail["impressions"] == plan.impressions
+    assert logs[0].detail["clicks"] == plan.clicks
+    assert logs[0].detail["conversion_orders"] == plan.conversion_orders
 
 
 def test_mock_auto_reduce_budget_respects_minimum(db_session, plan, rule):
@@ -228,6 +231,9 @@ def test_mock_auto_reduce_budget_respects_minimum(db_session, plan, rule):
 
     assert result["plans_budget_reduced"] == 1
     assert plan.daily_budget == Decimal("100.00")
+    alert = db_session.scalars(select(AlertEvent)).one()
+    assert "达到最低值" in alert.message
+    assert "已执行 Mock 自动降预算" not in alert.message
 
 
 def test_mock_auto_reduce_budget_cooldown_prevents_repeated_decrease(db_session, plan, rule):
@@ -270,3 +276,60 @@ def test_real_plan_is_never_auto_budget_reduced(db_session, account):
     assert result["plans_budget_reduced"] == 0
     assert real_plan.daily_budget == Decimal("500.00")
     assert db_session.scalars(select(OperationLog)).all() == []
+
+
+
+def test_budget_cooldown_is_shared_across_rules_for_same_plan(db_session, plan, rule):
+    from app.models import MonitorRule
+
+    plan.daily_budget = Decimal("500.00")
+    rule.action_type = "REDUCE_BUDGET"
+    rule.auto_execute = True
+    rule.priority = 10
+    rule.cooldown_minutes = 60
+    rule.min_daily_budget = Decimal("100.00")
+    db_session.flush()
+
+    second_rule = MonitorRule(
+        name="第二条预算优化规则",
+        interval_minutes=10,
+        stat_window="TODAY",
+        min_spend=Decimal("100.00"),
+        roi_operator="LT",
+        roi_threshold=Decimal("2.0000"),
+        action_type="REDUCE_BUDGET",
+        budget_decrease_percent=Decimal("30.00"),
+        min_daily_budget=Decimal("100.00"),
+        enabled=True,
+        auto_execute=True,
+        is_mock=True,
+        data_max_age_minutes=30,
+        cooldown_minutes=60,
+        priority=20,
+    )
+    db_session.add(second_rule)
+    db_session.flush()
+
+    first = evaluate_enabled_rules(db_session, rule_ids=[rule.id])
+    second = evaluate_enabled_rules(db_session, rule_ids=[second_rule.id])
+
+    logs = db_session.scalars(select(OperationLog)).all()
+    assert first["plans_budget_reduced"] == 1
+    assert second["plans_budget_reduced"] == 0
+    assert second["plans_auto_action_skipped"] == 1
+    assert plan.daily_budget == Decimal("400.00")
+    assert len(logs) == 1
+
+
+def test_auto_budget_alert_does_not_claim_success_when_budget_is_missing(db_session, plan, rule):
+    plan.daily_budget = None
+    rule.action_type = "REDUCE_BUDGET"
+    rule.auto_execute = True
+
+    result = evaluate_enabled_rules(db_session)
+
+    alert = db_session.scalars(select(AlertEvent)).one()
+    assert result["plans_budget_reduced"] == 0
+    assert result["plans_auto_action_skipped"] == 1
+    assert "未设置每日预算" in alert.message
+    assert "已执行 Mock 自动优化动作" not in alert.message
