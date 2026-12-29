@@ -88,6 +88,7 @@ def test_mock_rule_ignores_real_plan(db_session, account, rule):
     )
     db_session.add(real_plan)
     db_session.flush()
+    rule.ad_plan_ids = [real_plan.id]
 
     result = evaluate_enabled_rules(db_session)
 
