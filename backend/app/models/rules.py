@@ -19,6 +19,8 @@ class MonitorRule(Base):
     roi_operator: Mapped[str] = mapped_column(String(8), default="LT")
     roi_threshold: Mapped[Decimal] = mapped_column(Numeric(10, 4), default=Decimal("1.5"))
     action_type: Mapped[str] = mapped_column(String(24), default="PAUSE")
+    budget_decrease_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("20.00"))
+    min_daily_budget: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("10.00"))
     enabled: Mapped[bool] = mapped_column(default=True)
     auto_execute: Mapped[bool] = mapped_column(default=False)
     is_mock: Mapped[bool] = mapped_column(default=True)
