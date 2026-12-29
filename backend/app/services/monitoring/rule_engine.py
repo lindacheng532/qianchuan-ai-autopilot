@@ -92,7 +92,7 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
                         f"统计周期：{plan.stat_window}；消耗：{plan.spend}；ROI：{plan.roi}；"
                         f"阈值：{rule.roi_operator} {rule.roi_threshold}。"
                         + ("自动暂停了该 Mock 计划。" if rule.auto_execute and rule.is_mock and account.is_mock
-                           else "当前仅生成告警，未执行计划操作。")
+                           else "当前仅生成告警，不执行真实暂停或其他计划操作。")
                     ),
                 ))
                 alerts_created += 1
