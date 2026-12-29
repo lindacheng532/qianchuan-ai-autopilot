@@ -85,6 +85,7 @@ function openRuleDialog(rule?: Rule) {
 
 function onRuleSourceChange(isMock: boolean) {
   ruleForm.value.is_mock = isMock
+  if (!isMock) ruleForm.value.auto_execute = false
   ruleForm.value.account_ids = []
   ruleForm.value.ad_plan_ids = []
 }
