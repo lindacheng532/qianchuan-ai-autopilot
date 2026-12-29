@@ -329,7 +329,10 @@ onBeforeUnmount(() => {
               <el-table-column label="点击率" width="90" align="right"><template #default="scope">{{ rateText(scope.row.ctr) }}</template></el-table-column>
               <el-table-column label="千展 CPM" width="105" align="right"><template #default="scope">{{ unitMoney(scope.row.cpm) }}</template></el-table-column>
               <el-table-column label="转化订单" width="100" align="right"><template #default="scope">{{ scope.row.conversion_orders.toLocaleString() }}</template></el-table-column>
+              <el-table-column label="转化率" width="90" align="right"><template #default="scope">{{ rateText(scope.row.conversion_rate) }}</template></el-table-column>
+              <el-table-column label="CPC" width="90" align="right"><template #default="scope">{{ unitMoney(scope.row.cpc) }}</template></el-table-column>
               <el-table-column label="CPA" width="90" align="right"><template #default="scope">{{ unitMoney(scope.row.cpa) }}</template></el-table-column>
+              <el-table-column label="客单价" width="100" align="right"><template #default="scope">{{ unitMoney(scope.row.average_order_value) }}</template></el-table-column>
               <el-table-column label="广告消耗" width="115" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
               <el-table-column label="广告成交" width="115" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
               <el-table-column label="ROI" width="85" align="right"><template #default="scope">{{ scope.row.roi == null ? '—' : roiText(scope.row.roi) }}</template></el-table-column>
