@@ -192,3 +192,81 @@ def test_real_rule_never_auto_pauses_real_plan(db_session, account):
     assert result["plans_auto_paused"] == 0
     assert real_plan.status == "RUNNING"
     assert db_session.scalars(select(OperationLog)).all() == []
+
+
+
+def test_mock_auto_reduce_budget_and_write_audit_log(db_session, plan, rule):
+    plan.daily_budget = Decimal("500.00")
+    rule.action_type = "REDUCE_BUDGET"
+    rule.auto_execute = True
+    rule.budget_decrease_percent = Decimal("20.00")
+    rule.min_daily_budget = Decimal("100.00")
+
+    result = evaluate_enabled_rules(db_session)
+
+    logs = db_session.scalars(select(OperationLog)).all()
+    assert result["plans_budget_reduced"] == 1
+    assert result["plans_auto_paused"] == 0
+    assert plan.status == "RUNNING"
+    assert plan.daily_budget == Decimal("400.00")
+    assert len(logs) == 1
+    assert logs[0].operation == "AUTO_BUDGET_DECREASE"
+    assert logs[0].result == "SUCCESS"
+    assert logs[0].detail["previous_daily_budget"] == "500.00"
+    assert logs[0].detail["new_daily_budget"] == "400.00"
+    assert logs[0].detail["is_mock"] is True
+
+
+def test_mock_auto_reduce_budget_respects_minimum(db_session, plan, rule):
+    plan.daily_budget = Decimal("120.00")
+    rule.action_type = "REDUCE_BUDGET"
+    rule.auto_execute = True
+    rule.budget_decrease_percent = Decimal("50.00")
+    rule.min_daily_budget = Decimal("100.00")
+
+    result = evaluate_enabled_rules(db_session)
+
+    assert result["plans_budget_reduced"] == 1
+    assert plan.daily_budget == Decimal("100.00")
+
+
+def test_mock_auto_reduce_budget_cooldown_prevents_repeated_decrease(db_session, plan, rule):
+    plan.daily_budget = Decimal("500.00")
+    rule.action_type = "REDUCE_BUDGET"
+    rule.auto_execute = True
+    rule.budget_decrease_percent = Decimal("20.00")
+    rule.min_daily_budget = Decimal("100.00")
+    evaluate_enabled_rules(db_session)
+
+    result = evaluate_enabled_rules(db_session)
+
+    logs = db_session.scalars(select(OperationLog)).all()
+    assert result["plans_budget_reduced"] == 0
+    assert plan.daily_budget == Decimal("400.00")
+    assert len(logs) == 1
+
+
+def test_real_plan_is_never_auto_budget_reduced(db_session, account):
+    from app.models import AdPlan, MonitorRule
+
+    account.is_mock = False
+    real_plan = AdPlan(
+        account_id=account.id, plan_id="PLAN-REAL-BUDGET-001", plan_name="真实平台预算隔离测试",
+        status="RUNNING", spend=Decimal("300.00"), revenue=Decimal("100.00"),
+        roi=Decimal("0.3333"), daily_budget=Decimal("500.00"), stat_window="TODAY",
+        data_updated_at=utc_now(), is_mock=False,
+    )
+    real_rule = MonitorRule(
+        name="真实规则禁止预算调整", interval_minutes=10, stat_window="TODAY",
+        min_spend=Decimal("100.00"), roi_operator="LT", roi_threshold=Decimal("1.5000"),
+        action_type="REDUCE_BUDGET", auto_execute=True, is_mock=False,
+        data_max_age_minutes=30, cooldown_minutes=60, priority=10,
+    )
+    db_session.add_all([real_plan, real_rule])
+    db_session.flush()
+
+    result = evaluate_enabled_rules(db_session)
+
+    assert result["plans_budget_reduced"] == 0
+    assert real_plan.daily_budget == Decimal("500.00")
+    assert db_session.scalars(select(OperationLog)).all() == []
