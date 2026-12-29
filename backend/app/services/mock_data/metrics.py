@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,6 +16,30 @@ def _utc_naive(value: datetime) -> datetime:
     if value.tzinfo is not None:
         return value.astimezone(timezone.utc).replace(tzinfo=None)
     return value
+
+
+def apply_mock_funnel_metrics(plan: AdPlan) -> None:
+    """Derive stable cumulative funnel counters from Mock spend.
+
+    The rates are sandbox assumptions, not claims about Qianchuan benchmarks.
+    A stable plan-id seed gives products/plans visibly different but repeatable
+    traffic profiles across refreshes and worker restarts.
+    """
+    spend = max(Decimal("0"), Decimal(plan.spend or 0))
+    seed = sum(ord(char) for char in plan.plan_id)
+    impressions_per_yuan = 110 + seed % 51
+    ctr = Decimal(20 + seed % 20) / Decimal("1000")
+    order_cost = Decimal(8 + seed % 5)
+
+    impressions = int((spend * impressions_per_yuan).to_integral_value(rounding=ROUND_HALF_UP))
+    clicks = int((Decimal(impressions) * ctr).to_integral_value(rounding=ROUND_HALF_UP))
+    orders = int(spend // order_cost)
+    clicks = max(clicks, orders)
+    impressions = max(impressions, clicks)
+
+    plan.impressions = impressions
+    plan.clicks = clicks
+    plan.conversion_orders = orders
 
 
 def refresh_mock_plan_metrics(
@@ -70,8 +94,9 @@ def refresh_mock_plan_metrics(
                 plan.roi = (revenue / spend).quantize(ROI_QUANTUM) if spend > 0 else Decimal("0")
                 totals["running_plans_advanced"] += 1
 
+        apply_mock_funnel_metrics(plan)
         # Paused Mock plans still receive a fresh source timestamp, but their
-        # cumulative delivery metrics remain unchanged.
+        # cumulative delivery metrics remain unchanged apart from initial backfill.
         plan.data_updated_at = now
         totals["plans_refreshed"] += 1
 
