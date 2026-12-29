@@ -20,6 +20,9 @@ class PlanOut(BaseModel):
     spend: Decimal
     revenue: Decimal
     roi: Decimal
+    impressions: int = 0
+    clicks: int = 0
+    conversion_orders: int = 0
     stat_window: str
     data_updated_at: datetime
     is_mock: bool
