@@ -29,6 +29,8 @@ const ruleForm = ref({
   roi_operator: 'LT',
   roi_threshold: 1.5,
   action_type: 'PAUSE',
+  budget_decrease_percent: 20,
+  min_daily_budget: 10,
   enabled: true,
   auto_execute: false,
   data_max_age_minutes: 30,
@@ -56,6 +58,8 @@ function openRuleDialog(rule?: Rule) {
     roi_operator: rule.roi_operator,
     roi_threshold: Number(rule.roi_threshold),
     action_type: rule.action_type,
+    budget_decrease_percent: Number(rule.budget_decrease_percent),
+    min_daily_budget: Number(rule.min_daily_budget),
     enabled: rule.enabled,
     auto_execute: rule.auto_execute,
     data_max_age_minutes: rule.data_max_age_minutes,
@@ -72,6 +76,8 @@ function openRuleDialog(rule?: Rule) {
     roi_operator: 'LT',
     roi_threshold: 1.5,
     action_type: 'PAUSE',
+    budget_decrease_percent: 20,
+    min_daily_budget: 10,
     enabled: true,
     auto_execute: false,
     data_max_age_minutes: 30,
@@ -149,7 +155,7 @@ async function saveRule() {
         </div>
         <div class="rule-meta"><span>每 {{ rule.interval_minutes }} 分钟检查</span><span>版本 v{{ rule.version }}</span></div>
         <div class="rule-card-bottom">
-          <span class="safe-label">{{ rule.auto_execute ? 'Mock 自动暂停已开启' : '仅告警 · 自动执行关闭' }}</span>
+          <span class="safe-label">{{ rule.auto_execute ? (rule.action_type === 'PAUSE' ? 'Mock 自动暂停已开启' : 'Mock 自动降预算已开启') : '仅告警 · 自动执行关闭' }}</span>
           <el-button text type="primary" @click="openRuleDialog(rule)">编辑规则 →</el-button>
         </div>
       </article>
@@ -223,14 +229,33 @@ async function saveRule() {
         </el-form-item>
       </div>
       <div class="form-two-col">
+        <el-form-item label="触发后的动作">
+          <el-select v-model="ruleForm.action_type">
+            <el-option label="暂停计划（止损）" value="PAUSE" />
+            <el-option label="降低每日预算" value="REDUCE_BUDGET" />
+          </el-select>
+          <small>降预算仅修改 Mock 计划的每日预算，不会暂停计划。</small>
+        </el-form-item>
+        <el-form-item v-if="ruleForm.action_type === 'REDUCE_BUDGET'" label="每次降低比例（%）">
+          <el-input-number v-model="ruleForm.budget_decrease_percent" :min="1" :max="90" :precision="0" />
+          <small>每次触发按当前每日预算降低。</small>
+        </el-form-item>
+      </div>
+      <div v-if="ruleForm.action_type === 'REDUCE_BUDGET'" class="form-two-col">
+        <el-form-item label="每日预算最低值（元）">
+          <el-input-number v-model="ruleForm.min_daily_budget" :min="0" :precision="2" :step="10" />
+          <small>预算不会被降低到该值以下。</small>
+        </el-form-item>
+      </div>
+      <div class="form-two-col">
         <el-form-item label="自动执行（仅 Mock）">
           <el-switch v-model="ruleForm.auto_execute" :disabled="!ruleForm.is_mock" inline-prompt active-text="开启" inactive-text="关闭" />
-          <small>开启后，满足 ROI 条件且数据未过期时，自动暂停匹配的 Mock 计划。</small>
+          <small>开启后，满足 ROI 条件且数据未过期时，按所选动作暂停计划或降低每日预算。</small>
         </el-form-item>
       </div>
       <div class="safety-callout">
         <span class="safety-icon">✓</span>
-        <div><strong>安全保护</strong><p>自动执行仅允许 Mock 规则和 Mock 计划。真实平台规则无法开启自动执行；此功能不会调用千川 API。</p></div>
+        <div><strong>安全保护</strong><p>自动执行仅允许 Mock 规则、Mock 计划及 Mock 账户。真实平台规则无法开启自动执行；此功能不会调用千川 API。</p></div>
       </div>
     </el-form>
     <template #footer>
