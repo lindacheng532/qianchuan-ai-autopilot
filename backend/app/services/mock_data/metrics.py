@@ -8,7 +8,7 @@ from app.models import AdPlan
 
 MOCK_METRIC_REFRESH_INTERVAL_MINUTES = 10
 SPEND_INCREMENT = Decimal("1.00")
-REVENUE_PER_SPEND = Decimal("1.50")
+REVENUE_INCREMENT = Decimal("1.50")
 ROI_QUANTUM = Decimal("0.0001")
 
 
@@ -62,7 +62,7 @@ def refresh_mock_plan_metrics(
                 if spend_increment == 0:
                     totals["budget_exhausted_plans"] += 1
             if spend_increment > 0:
-                revenue_increment = (spend_increment * REVENUE_PER_SPEND).quantize(Decimal("0.01"))
+                revenue_increment = (spend_increment * REVENUE_INCREMENT).quantize(Decimal("0.01"))
                 plan.spend = current_spend + spend_increment
                 plan.revenue = Decimal(plan.revenue or 0) + revenue_increment
                 spend = Decimal(plan.spend)
