@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
           <div ref="snapshotChartRef" class="snapshot-chart" v-show="!!snapshotData?.items.length"></div>
           <div v-if="!snapshotData?.items.length" class="empty-panel">暂无历史快照。定时采集任务每 30 分钟运行一次，首次采集后趋势图才会出现数据。</div>
         </div>
-        <div class="analytics-note">数据来源：{{ analyticsIsMock ? 'Mock 沙箱' : '真实平台' }}。口径说明：消耗、成交金额和 ROI 展示各采集时点的统计窗口累计值，不代表所选时间段的新增量。统计窗口变化、累计值回落、源数据过期或时间倒退会标记为质量异常，不据此计算负向增量。当前数据为 Mock。</div>
+        <div class="analytics-note">数据来源：{{ analyticsIsMock ? 'Mock 沙箱' : '真实平台' }}。口径说明：消耗、成交金额和 ROI 展示各采集时点的统计窗口累计值，不代表所选时间段的新增量。统计窗口变化、累计值回落、源数据过期或时间倒退会标记为质量异常，不据此计算负向增量。</div>
       </template>
       <div v-else class="empty-panel">点击“刷新分析”读取当前经营数据。</div>
     </div>
