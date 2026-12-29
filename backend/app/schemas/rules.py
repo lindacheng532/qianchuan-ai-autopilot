@@ -11,6 +11,8 @@ class RuleCreate(BaseModel):
     roi_operator: str = "LT"
     roi_threshold: Decimal = Field(default=Decimal("1.5"), ge=0)
     action_type: str = "PAUSE"
+    budget_decrease_percent: Decimal = Field(default=Decimal("20"), gt=0, le=90)
+    min_daily_budget: Decimal = Field(default=Decimal("10"), ge=0)
     enabled: bool = True
     auto_execute: bool = False
     is_mock: bool = True
@@ -36,6 +38,8 @@ class RuleOut(BaseModel):
     roi_operator: str
     roi_threshold: Decimal
     action_type: str
+    budget_decrease_percent: Decimal
+    min_daily_budget: Decimal
     enabled: bool
     auto_execute: bool
     is_mock: bool
