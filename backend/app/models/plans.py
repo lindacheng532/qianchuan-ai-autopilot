@@ -2,7 +2,7 @@ from datetime import datetime
 from app.core.time import utc_now
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -30,6 +30,9 @@ class AdPlan(Base):
     spend: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
     revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
     roi: Mapped[Decimal] = mapped_column(Numeric(10, 4), default=Decimal("0"))
+    impressions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    clicks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    conversion_orders: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     stat_window: Mapped[str] = mapped_column(String(32), default="TODAY")
     data_updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     is_mock: Mapped[bool] = mapped_column(default=True)
