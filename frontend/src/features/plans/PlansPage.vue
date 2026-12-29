@@ -31,6 +31,14 @@ const filteredPlans = computed(() => props.plans.filter(plan =>
 const accountName = (accountId: number) =>
   props.accounts.find(account => account.id === accountId)?.account_name || '未知账户'
 
+function rateText(numerator: number, denominator: number) {
+  return denominator > 0 ? `${(numerator / denominator * 100).toFixed(2)}%` : '—'
+}
+
+function unitCostText(cost: string, count: number) {
+  return count > 0 ? `¥${(Number(cost) / count).toFixed(2)}` : '—'
+}
+
 function openMockDialog(plan: Plan) {
   if (!props.accounts.find(account => account.id === plan.account_id)?.is_mock) {
     ElMessage.warning('安全限制：仅支持修改 Mock 账户下的计划')
@@ -93,7 +101,10 @@ async function saveMockData() {
         </el-table-column>
         <el-table-column label="展现量" width="105" align="right"><template #default="scope">{{ (scope.row.impressions ?? 0).toLocaleString() }}</template></el-table-column>
         <el-table-column label="点击量" width="95" align="right"><template #default="scope">{{ (scope.row.clicks ?? 0).toLocaleString() }}</template></el-table-column>
+        <el-table-column label="点击率" width="90" align="right"><template #default="scope">{{ rateText(scope.row.clicks ?? 0, scope.row.impressions ?? 0) }}</template></el-table-column>
+        <el-table-column label="千展 CPM" width="105" align="right"><template #default="scope">{{ unitCostText(String(Number(scope.row.spend) * 1000), scope.row.impressions ?? 0) }}</template></el-table-column>
         <el-table-column label="转化订单" width="100" align="right"><template #default="scope">{{ (scope.row.conversion_orders ?? 0).toLocaleString() }}</template></el-table-column>
+        <el-table-column label="CPA" width="90" align="right"><template #default="scope">{{ unitCostText(scope.row.spend, scope.row.conversion_orders ?? 0) }}</template></el-table-column>
         <el-table-column label="消耗" width="115" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
         <el-table-column label="成交金额" width="120" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
         <el-table-column label="ROI" width="95" align="right">
