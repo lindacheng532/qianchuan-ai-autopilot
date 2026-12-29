@@ -327,6 +327,46 @@ def test_budget_cooldown_is_shared_across_rules_for_same_plan(db_session, plan, 
     assert len(logs) == 1
 
 
+def test_only_highest_priority_matching_rule_can_act_on_one_plan(db_session, plan, rule):
+    from app.models import MonitorRule
+
+    plan.daily_budget = Decimal("500.00")
+    rule.action_type = "REDUCE_BUDGET"
+    rule.auto_execute = True
+    rule.priority = 10
+    rule.budget_decrease_percent = Decimal("20.00")
+    rule.min_daily_budget = Decimal("100.00")
+
+    lower_priority_rule = MonitorRule(
+        name="低优先级暂停规则",
+        interval_minutes=10,
+        stat_window="TODAY",
+        min_spend=Decimal("100.00"),
+        roi_operator="LT",
+        roi_threshold=Decimal("2.0000"),
+        action_type="PAUSE",
+        enabled=True,
+        auto_execute=True,
+        is_mock=True,
+        data_max_age_minutes=30,
+        cooldown_minutes=60,
+        priority=20,
+    )
+    db_session.add(lower_priority_rule)
+    db_session.flush()
+
+    result = evaluate_enabled_rules(db_session)
+
+    logs = db_session.scalars(select(OperationLog)).all()
+    assert result["plans_budget_reduced"] == 1
+    assert result["plans_auto_paused"] == 0
+    assert plan.daily_budget == Decimal("400.00")
+    assert plan.status == "RUNNING"
+    assert len(logs) == 1
+    assert logs[0].operation == "AUTO_BUDGET_DECREASE"
+    assert logs[0].detail["rule_id"] == rule.id
+
+
 def test_auto_budget_alert_does_not_claim_success_when_budget_is_missing(db_session, plan, rule):
     plan.daily_budget = None
     rule.action_type = "REDUCE_BUDGET"
