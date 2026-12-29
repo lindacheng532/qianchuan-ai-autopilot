@@ -22,6 +22,7 @@ const savingRule = ref(false)
 const editingRuleId = ref<number | null>(null)
 const ruleForm = ref({
   name: 'ROI 止损规则',
+  is_mock: true,
   interval_minutes: 10,
   stat_window: 'TODAY',
   min_spend: 100,
@@ -38,13 +39,17 @@ const ruleForm = ref({
 })
 
 const availableRulePlans = computed(() => props.plans.filter(plan =>
-  ruleForm.value.account_ids.length === 0 || ruleForm.value.account_ids.includes(plan.account_id)
+  plan.is_mock === ruleForm.value.is_mock &&
+  (ruleForm.value.account_ids.length === 0 || ruleForm.value.account_ids.includes(plan.account_id))
 ))
+
+const availableRuleAccounts = computed(() => props.accounts.filter(account => account.is_mock === ruleForm.value.is_mock))
 
 function openRuleDialog(rule?: Rule) {
   editingRuleId.value = rule?.id ?? null
   ruleForm.value = rule ? {
     name: rule.name,
+    is_mock: rule.is_mock,
     interval_minutes: rule.interval_minutes,
     stat_window: rule.stat_window,
     min_spend: Number(rule.min_spend),
@@ -60,6 +65,7 @@ function openRuleDialog(rule?: Rule) {
     ad_plan_ids: [...(rule.ad_plan_ids || [])],
   } : {
     name: 'ROI 止损规则',
+    is_mock: true,
     interval_minutes: 10,
     stat_window: 'TODAY',
     min_spend: 100,
@@ -75,6 +81,12 @@ function openRuleDialog(rule?: Rule) {
     ad_plan_ids: [],
   }
   dialogVisible.value = true
+}
+
+function onRuleSourceChange(isMock: boolean) {
+  ruleForm.value.is_mock = isMock
+  ruleForm.value.account_ids = []
+  ruleForm.value.ad_plan_ids = []
 }
 
 function onRuleAccountsChange(ids: number[]) {
@@ -129,7 +141,7 @@ async function saveRule() {
           <el-tag :type="rule.enabled ? 'success' : 'info'" effect="light" round>{{ rule.enabled ? '运行中' : '已停用' }}</el-tag>
         </div>
         <h3>{{ rule.name }}</h3>
-        <p class="rule-scope">{{ planScopeText(rule) }}</p>
+        <p class="rule-scope">{{ rule.is_mock ? 'Mock 沙箱' : '真实平台' }} · {{ planScopeText(rule) }}</p>
         <div class="rule-condition">
           <span>消耗 ≥ ¥{{ money(rule.min_spend) }}</span><b>·</b>
           <span>ROI {{ operatorText(rule.roi_operator) }} {{ roiText(rule.roi_threshold) }}</span>
@@ -150,10 +162,14 @@ async function saveRule() {
       <el-form-item label="规则名称">
         <el-input v-model="ruleForm.name" maxlength="128" placeholder="例如：主账户 ROI 止损" />
       </el-form-item>
+      <el-form-item label="监控数据来源">
+        <el-segmented :model-value="ruleForm.is_mock" :options="[{ label: 'Mock 沙箱', value: true }, { label: '真实平台', value: false }]" @update:model-value="onRuleSourceChange" />
+        <small>一条规则只监控一种数据来源，避免 Mock 与真实计划混合判断。</small>
+      </el-form-item>
       <div class="form-two-col">
         <el-form-item label="监控账户">
           <el-select :model-value="ruleForm.account_ids" multiple clearable collapse-tags collapse-tags-tooltip placeholder="全部账户" @update:model-value="onRuleAccountsChange">
-            <el-option v-for="account in props.accounts" :key="account.id" :label="account.account_name" :value="account.id" />
+            <el-option v-for="account in availableRuleAccounts" :key="account.id" :label="account.account_name" :value="account.id" />
           </el-select>
           <small v-if="ruleForm.account_ids.length">已选择 {{ ruleForm.account_ids.length }} 个账户；点击输入框中的 × 清空，将切换为全部账户。</small>
           <small v-else class="scope-all-hint">当前范围：全部账户。选择账户可缩小监控范围。</small>
