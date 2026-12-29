@@ -16,10 +16,10 @@ logger = get_task_logger(__name__)
 
 @celery_app.task(name="app.tasks.monitoring.run_due_rules")
 def run_due_rules() -> dict:
-    """Run each enabled rule when its own interval is due; alerts only, never platform actions."""
+    """Run due monitoring rules; automatic actions are restricted to Mock plans."""
     redis_client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
     db = SessionLocal()
-    totals = {"rules_due": 0, "rules_run": 0, "plans_checked": 0, "alerts_created": 0, "locks_skipped": 0}
+    totals = {"rules_due": 0, "rules_run": 0, "plans_checked": 0, "alerts_created": 0, "plans_auto_paused": 0, "locks_skipped": 0}
 
     try:
         now = utc_now()
@@ -54,6 +54,7 @@ def run_due_rules() -> dict:
                 totals["rules_run"] += 1
                 totals["plans_checked"] += result["plans_checked"]
                 totals["alerts_created"] += result["alerts_created"]
+                totals["plans_auto_paused"] += result.get("plans_auto_paused", 0)
                 rule.last_checked_at = utc_now()
                 db.commit()
             except Exception:
