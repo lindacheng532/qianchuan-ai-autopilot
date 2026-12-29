@@ -7,7 +7,7 @@ celery_app = Celery(
     "qianchuan_autopilot",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["app.tasks.monitoring", "app.tasks.snapshots", "app.tasks.mock_metrics"],
+    include=["app.tasks.monitoring", "app.tasks.snapshots", "app.tasks.mock_metrics", "app.tasks.effect_tracking"],
 )
 
 celery_app.conf.update(
@@ -28,6 +28,10 @@ celery_app.conf.update(
         "capture-plan-metric-snapshots-every-30-minutes": {
             "task": "app.tasks.snapshots.capture_plan_metric_snapshots",
             "schedule": crontab(minute="*/30"),
+        },
+        "finalize-optimization-effects-every-10-minutes": {
+            "task": "app.tasks.effect_tracking.finalize_optimization_effects",
+            "schedule": crontab(minute="*/10"),
         },
     },
 )
