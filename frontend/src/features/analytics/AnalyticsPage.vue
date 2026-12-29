@@ -114,7 +114,7 @@ function renderSnapshotChart() {
     series: [
       { name: '消耗', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 0, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.spend)]), markPoint: { symbolSize: 42, label: { formatter: '异常' }, itemStyle: { color: '#df6b58' }, data: warningPoints.map(item => ({ coord: [utcTimestamp(item.captured_at), Number(item.spend)], name: item.quality_flags.join(',') })) } },
       { name: '成交金额', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 0, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.revenue)]) },
-      { name: 'ROI', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 1, data: items.map(item => [utcTimestamp(item.captured_at), Number(item.roi)]) },
+      { name: 'ROI', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 5, yAxisIndex: 1, data: items.map(item => [utcTimestamp(item.captured_at), item.roi == null ? null : Number(item.roi)]) },
     ],
   }, true)
 }
@@ -295,7 +295,7 @@ onBeforeUnmount(() => {
             <el-table-column label="客单价" width="100" align="right"><template #default="scope">{{ unitMoney(scope.row.average_order_value) }}</template></el-table-column>
             <el-table-column label="消耗" width="110" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
             <el-table-column label="成交金额" width="115" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
-            <el-table-column label="ROI" width="85" align="right"><template #default="scope">{{ roiText(scope.row.roi) }}</template></el-table-column>
+            <el-table-column label="ROI" width="85" align="right"><template #default="scope">{{ scope.row.roi == null ? '—' : roiText(scope.row.roi) }}</template></el-table-column>
             <el-table-column label="数据时效" width="115"><template #default="scope"><el-tag :type="scope.row.data_freshness === 'FRESH' ? 'success' : 'warning'" effect="light" round>{{ scope.row.data_freshness === 'FRESH' ? '新鲜' : '已过期' }} · {{ scope.row.data_age_minutes }} 分钟</el-tag></template></el-table-column>
             <el-table-column label="更新时间" min-width="155"><template #default="scope">{{ formatTime(scope.row.data_updated_at) }}</template></el-table-column>
           </el-table>
