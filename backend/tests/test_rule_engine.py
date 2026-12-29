@@ -68,3 +68,67 @@ def test_rule_scope_excludes_unselected_plan(db_session, plan, rule):
 
     assert result["plans_checked"] == 0
     assert result["alerts_created"] == 0
+
+
+
+def test_mock_rule_ignores_real_plan(db_session, account, rule):
+    from app.models import AdPlan
+
+    real_plan = AdPlan(
+        account_id=account.id,
+        plan_id="PLAN-REAL-001",
+        plan_name="真实平台计划",
+        status="RUNNING",
+        spend=Decimal("300.00"),
+        revenue=Decimal("100.00"),
+        roi=Decimal("0.3333"),
+        stat_window="TODAY",
+        data_updated_at=utc_now(),
+        is_mock=False,
+    )
+    db_session.add(real_plan)
+    db_session.flush()
+
+    result = evaluate_enabled_rules(db_session)
+
+    assert result["plans_checked"] == 0
+    assert result["alerts_created"] == 0
+
+
+def test_real_rule_only_evaluates_real_plan(db_session, account):
+    from app.models import AdPlan, MonitorRule
+
+    real_plan = AdPlan(
+        account_id=account.id,
+        plan_id="PLAN-REAL-002",
+        plan_name="真实平台计划二",
+        status="RUNNING",
+        spend=Decimal("300.00"),
+        revenue=Decimal("100.00"),
+        roi=Decimal("0.3333"),
+        stat_window="TODAY",
+        data_updated_at=utc_now(),
+        is_mock=False,
+    )
+    real_rule = MonitorRule(
+        name="真实数据 ROI 规则",
+        interval_minutes=10,
+        stat_window="TODAY",
+        min_spend=Decimal("100.00"),
+        roi_operator="LT",
+        roi_threshold=Decimal("1.5000"),
+        action_type="PAUSE",
+        enabled=True,
+        auto_execute=False,
+        is_mock=False,
+        data_max_age_minutes=30,
+        cooldown_minutes=60,
+        priority=10,
+    )
+    db_session.add_all([real_plan, real_rule])
+    db_session.flush()
+
+    result = evaluate_enabled_rules(db_session)
+
+    assert result["plans_checked"] == 1
+    assert result["alerts_created"] == 1
