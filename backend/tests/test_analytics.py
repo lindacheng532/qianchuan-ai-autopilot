@@ -121,6 +121,9 @@ def test_product_analytics_joins_store_cost_and_linked_ad_plan(db_session, accou
         status="ACTIVE",
     ))
     plan.product_id = product.id
+    plan.impressions = 10000
+    plan.clicks = 300
+    plan.conversion_orders = 12
     db_session.add(ProductCost(
         product_id=product.id,
         version=1,
@@ -143,6 +146,11 @@ def test_product_analytics_joins_store_cost_and_linked_ad_plan(db_session, accou
     assert item["plan_count"] == 1
     assert item["spend"] == Decimal("200.00")
     assert item["revenue"] == Decimal("200.00")
+    assert item["impressions"] == 10000
+    assert item["clicks"] == 300
+    assert item["conversion_orders"] == 12
+    assert item["ctr"] == Decimal("0.0300")
+    assert item["cpm"] == Decimal("20.00")
     assert item["direct_unit_cost"] == Decimal("26.00")
     assert item["platform_commission_rate"] == Decimal("0.05000")
     assert item["stores"][0]["store_name"] == "经营分析测试店铺"
