@@ -25,7 +25,9 @@ const snapshotData = ref<MetricSnapshotData | null>(null)
 const snapshotPlanFilter = ref<number | null>(null)
 const snapshotRange = ref('7d')
 const snapshotChartRef = ref<HTMLDivElement | null>(null)
+const snapshotTrafficChartRef = ref<HTMLDivElement | null>(null)
 let snapshotChart: echarts.ECharts | null = null
+let snapshotTrafficChart: echarts.ECharts | null = null
 
 type SnapshotTooltipParam = {
   axisValue?: string | number
@@ -69,6 +71,14 @@ async function savePlanProductAssociation(plan: AnalyticsPlan) {
   }
 }
 
+function rateText(value: string | null | undefined) {
+  return value == null ? '—' : `${(Number(value) * 100).toFixed(2)}%`
+}
+
+function unitMoney(value: string | null | undefined) {
+  return value == null ? '—' : `¥${money(value)}`
+}
+
 function renderSnapshotChart() {
   if (!snapshotChartRef.value) return
   const items = snapshotData.value?.items || []
@@ -109,11 +119,65 @@ function renderSnapshotChart() {
   }, true)
 }
 
+function renderSnapshotTrafficChart() {
+  if (!snapshotTrafficChartRef.value) return
+  const items = snapshotData.value?.items || []
+  if (!items.length) { snapshotTrafficChart?.clear(); return }
+  if (!snapshotTrafficChart) snapshotTrafficChart = echarts.init(snapshotTrafficChartRef.value)
+
+  const deltas = items.map((item, index) => {
+    if (index === 0) return { at: utcTimestamp(item.captured_at), impressions: null, clicks: null, orders: null }
+    const previous = items[index - 1]
+    const valid = item.quality_status === 'OK'
+      && previous.quality_status === 'OK'
+      && item.stat_window === previous.stat_window
+      && item.impressions >= previous.impressions
+      && item.clicks >= previous.clicks
+      && item.conversion_orders >= previous.conversion_orders
+    if (!valid) return { at: utcTimestamp(item.captured_at), impressions: null, clicks: null, orders: null }
+    return {
+      at: utcTimestamp(item.captured_at),
+      impressions: item.impressions - previous.impressions,
+      clicks: item.clicks - previous.clicks,
+      orders: item.conversion_orders - previous.conversion_orders,
+    }
+  })
+
+  snapshotTrafficChart.setOption({
+    animation: false,
+    color: ['#3478f6', '#20a477', '#e39a36'],
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross' },
+      formatter: (params: unknown) => {
+        const rows = (Array.isArray(params) ? params : [params]) as SnapshotTooltipParam[]
+        const timestamp = Number(rows[0]?.axisValue)
+        const heading = new Date(timestamp).toLocaleString('zh-CN', { hour12: false })
+        const values = rows.map(row => {
+          const pointValue = Array.isArray(row.value) ? row.value[1] : row.value
+          return `${row.marker}${row.seriesName}：${pointValue == null ? '—' : Number(pointValue).toLocaleString('zh-CN')}`
+        }).join('<br/>')
+        return `${heading}<br/>${values}`
+      },
+    },
+    legend: { top: 8, right: 12, textStyle: { color: '#737780', fontSize: 11 } },
+    grid: { left: 62, right: 24, top: 48, bottom: 42 },
+    xAxis: { type: 'time', axisLabel: { color: '#858b96' }, axisLine: { lineStyle: { color: '#e6e9ef' } } },
+    yAxis: { type: 'value', name: '每 30 分钟新增', min: 0, axisLabel: { color: '#858b96' }, splitLine: { lineStyle: { color: '#edf0f4' } } },
+    series: [
+      { name: '新增展现', type: 'line', connectNulls: false, smooth: 0.2, showSymbol: true, symbolSize: 5, data: deltas.map(item => [item.at, item.impressions]) },
+      { name: '新增点击', type: 'line', connectNulls: false, smooth: 0.2, showSymbol: true, symbolSize: 5, data: deltas.map(item => [item.at, item.clicks]) },
+      { name: '新增转化订单', type: 'line', connectNulls: false, smooth: 0.2, showSymbol: true, symbolSize: 5, data: deltas.map(item => [item.at, item.orders]) },
+    ],
+  }, true)
+}
+
 async function loadSnapshotTrend() {
   if (!snapshotPlanFilter.value) {
     snapshotData.value = null
     await nextTick()
     renderSnapshotChart()
+    renderSnapshotTrafficChart()
     return
   }
   snapshotLoading.value = true
@@ -131,6 +195,7 @@ async function loadSnapshotTrend() {
     })
     await nextTick()
     renderSnapshotChart()
+    renderSnapshotTrafficChart()
   } catch (error: unknown) {
     ElMessage.error(getErrorMessage(error, '读取历史趋势失败'))
   } finally {
@@ -141,10 +206,13 @@ async function loadSnapshotTrend() {
 function disposeChart() {
   snapshotChart?.dispose()
   snapshotChart = null
+  snapshotTrafficChart?.dispose()
+  snapshotTrafficChart = null
 }
 
 function resizeChart() {
   snapshotChart?.resize()
+  snapshotTrafficChart?.resize()
 }
 
 watch(() => props.active, (active) => {
@@ -179,13 +247,22 @@ onBeforeUnmount(() => {
           <article><span>总消耗</span><strong>¥{{ money(analyticsData.summary.total_spend) }}</strong></article>
           <article><span>总成交金额</span><strong>¥{{ money(analyticsData.summary.total_revenue) }}</strong></article>
           <article><span>整体 ROI</span><strong>{{ analyticsData.summary.overall_roi == null ? '—' : roiText(analyticsData.summary.overall_roi) }}</strong></article>
+          <article><span>展现量</span><strong>{{ analyticsData.summary.impressions.toLocaleString() }}</strong></article>
+          <article><span>点击量</span><strong>{{ analyticsData.summary.clicks.toLocaleString() }}</strong></article>
+          <article><span>点击率 CTR</span><strong>{{ rateText(analyticsData.summary.ctr) }}</strong></article>
+          <article><span>千次展现成本 CPM</span><strong>{{ unitMoney(analyticsData.summary.cpm) }}</strong></article>
+          <article><span>转化订单</span><strong>{{ analyticsData.summary.conversion_orders.toLocaleString() }}</strong></article>
+          <article><span>转化率 CVR</span><strong>{{ rateText(analyticsData.summary.conversion_rate) }}</strong></article>
+          <article><span>平均点击成本 CPC</span><strong>{{ unitMoney(analyticsData.summary.cpc) }}</strong></article>
+          <article><span>单次转化成本 CPA</span><strong>{{ unitMoney(analyticsData.summary.cpa) }}</strong></article>
+          <article><span>客单价 AOV</span><strong>{{ unitMoney(analyticsData.summary.average_order_value) }}</strong></article>
         </div>
         <div class="analytics-note">数据来源：{{ analyticsIsMock ? 'Mock 沙箱' : '真实平台' }} · 统计口径：当前存储统计窗口 · 数据新鲜度标记阈值 {{ analyticsData.freshness_threshold_minutes }} 分钟 · 整体 ROI = 总成交金额 ÷ 总消耗。过期数据会单独标记。</div>
         <div class="analytics-subheading"><h3>账户汇总</h3><span>{{ analyticsData.accounts.length }} 个账户</span></div>
         <div class="analytics-account-grid">
           <article v-for="account in analyticsData.accounts" :key="account.account_id" class="analytics-account-card">
             <div><strong>{{ account.account_name }}</strong><span>{{ account.plan_count }} 个计划 · {{ account.running_plan_count }} 个投放中</span></div>
-            <div class="analytics-account-metrics"><span>消耗 <b>¥{{ money(account.total_spend) }}</b></span><span>成交 <b>¥{{ money(account.total_revenue) }}</b></span><span>ROI <b>{{ account.overall_roi == null ? '—' : roiText(account.overall_roi) }}</b></span></div>
+            <div class="analytics-account-metrics"><span>消耗 <b>¥{{ money(account.total_spend) }}</b></span><span>成交 <b>¥{{ money(account.total_revenue) }}</b></span><span>展现 <b>{{ account.impressions.toLocaleString() }}</b></span><span>点击 <b>{{ account.clicks.toLocaleString() }}</b></span><span>千展 <b>{{ unitMoney(account.cpm) }}</b></span><span>ROI <b>{{ account.overall_roi == null ? '—' : roiText(account.overall_roi) }}</b></span></div>
           </article>
           <div v-if="!analyticsData.accounts.length" class="empty-panel">当前筛选下没有经营数据。</div>
         </div>
@@ -207,6 +284,15 @@ onBeforeUnmount(() => {
             </el-table-column>
 
             <el-table-column label="状态" width="95"><template #default="scope"><span class="status-dot" :class="scope.row.status === 'RUNNING' ? 'is-running' : 'is-paused'">{{ scope.row.status === 'RUNNING' ? '投放中' : '已暂停' }}</span></template></el-table-column>
+            <el-table-column label="展现量" width="105" align="right"><template #default="scope">{{ scope.row.impressions.toLocaleString() }}</template></el-table-column>
+            <el-table-column label="点击量" width="95" align="right"><template #default="scope">{{ scope.row.clicks.toLocaleString() }}</template></el-table-column>
+            <el-table-column label="点击率" width="90" align="right"><template #default="scope">{{ rateText(scope.row.ctr) }}</template></el-table-column>
+            <el-table-column label="千展 CPM" width="105" align="right"><template #default="scope">{{ unitMoney(scope.row.cpm) }}</template></el-table-column>
+            <el-table-column label="转化订单" width="100" align="right"><template #default="scope">{{ scope.row.conversion_orders.toLocaleString() }}</template></el-table-column>
+            <el-table-column label="转化率" width="90" align="right"><template #default="scope">{{ rateText(scope.row.conversion_rate) }}</template></el-table-column>
+            <el-table-column label="CPC" width="90" align="right"><template #default="scope">{{ unitMoney(scope.row.cpc) }}</template></el-table-column>
+            <el-table-column label="CPA" width="90" align="right"><template #default="scope">{{ unitMoney(scope.row.cpa) }}</template></el-table-column>
+            <el-table-column label="客单价" width="100" align="right"><template #default="scope">{{ unitMoney(scope.row.average_order_value) }}</template></el-table-column>
             <el-table-column label="消耗" width="110" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
             <el-table-column label="成交金额" width="115" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
             <el-table-column label="ROI" width="85" align="right"><template #default="scope">{{ roiText(scope.row.roi) }}</template></el-table-column>
@@ -238,6 +324,12 @@ onBeforeUnmount(() => {
                 </template>
               </el-table-column>
               <el-table-column label="广告计划" width="95" align="right"><template #default="scope">{{ scope.row.plan_count }}</template></el-table-column>
+              <el-table-column label="展现量" width="105" align="right"><template #default="scope">{{ scope.row.impressions.toLocaleString() }}</template></el-table-column>
+              <el-table-column label="点击量" width="95" align="right"><template #default="scope">{{ scope.row.clicks.toLocaleString() }}</template></el-table-column>
+              <el-table-column label="点击率" width="90" align="right"><template #default="scope">{{ rateText(scope.row.ctr) }}</template></el-table-column>
+              <el-table-column label="千展 CPM" width="105" align="right"><template #default="scope">{{ unitMoney(scope.row.cpm) }}</template></el-table-column>
+              <el-table-column label="转化订单" width="100" align="right"><template #default="scope">{{ scope.row.conversion_orders.toLocaleString() }}</template></el-table-column>
+              <el-table-column label="CPA" width="90" align="right"><template #default="scope">{{ unitMoney(scope.row.cpa) }}</template></el-table-column>
               <el-table-column label="广告消耗" width="115" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
               <el-table-column label="广告成交" width="115" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
               <el-table-column label="ROI" width="85" align="right"><template #default="scope">{{ scope.row.roi == null ? '—' : roiText(scope.row.roi) }}</template></el-table-column>
@@ -265,7 +357,12 @@ onBeforeUnmount(() => {
           <div ref="snapshotChartRef" class="snapshot-chart" v-show="!!snapshotData?.items.length"></div>
           <div v-if="!snapshotData?.items.length" class="empty-panel">暂无历史快照。定时采集任务每 30 分钟运行一次，首次采集后趋势图才会出现数据。</div>
         </div>
-        <div class="analytics-note">数据来源：{{ analyticsIsMock ? 'Mock 沙箱' : '真实平台' }}。口径说明：消耗、成交金额和 ROI 展示各采集时点的统计窗口累计值，不代表所选时间段的新增量。统计窗口变化、累计值回落、源数据过期或时间倒退会标记为质量异常，不据此计算负向增量。</div>
+        <div class="snapshot-chart-card">
+          <div class="analytics-subheading"><h3>分时流量变化</h3><span>相邻有效快照差值 · 每 30 分钟新增</span></div>
+          <div ref="snapshotTrafficChartRef" class="snapshot-chart" v-show="!!snapshotData?.items.length"></div>
+          <div v-if="!snapshotData?.items.length" class="empty-panel">暂无可用的分时流量数据。</div>
+        </div>
+        <div class="analytics-note">数据来源：{{ analyticsIsMock ? 'Mock 沙箱' : '真实平台' }}。消耗、成交金额、ROI、展现、点击和转化订单的原始快照均为统计窗口累计值；分时流量图通过相邻有效快照相减得到每 30 分钟新增量。统计窗口变化、累计值回落或质量异常的区间不计算差值。CTR = 点击 ÷ 展现；CPM（千展）= 消耗 ÷ 展现 × 1000；CPC = 消耗 ÷ 点击；CVR = 转化订单 ÷ 点击；CPA = 消耗 ÷ 转化订单；客单价 = 成交金额 ÷ 转化订单。分母为 0 时显示 —。</div>
       </template>
       <div v-else class="empty-panel">点击“刷新分析”读取当前经营数据。</div>
     </div>
