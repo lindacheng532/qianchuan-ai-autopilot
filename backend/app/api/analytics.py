@@ -19,6 +19,26 @@ def _roi(revenue: Decimal, spend: Decimal) -> Decimal | None:
     return (revenue / spend).quantize(Decimal("0.0001"))
 
 
+def _ratio(numerator: int | Decimal, denominator: int | Decimal, places: str = "0.0001") -> Decimal | None:
+    if denominator <= 0:
+        return None
+    return (Decimal(numerator) / Decimal(denominator)).quantize(Decimal(places))
+
+
+def _ad_metrics(spend: Decimal, revenue: Decimal, impressions: int, clicks: int, orders: int) -> dict:
+    return {
+        "impressions": impressions,
+        "clicks": clicks,
+        "conversion_orders": orders,
+        "ctr": _ratio(clicks, impressions),
+        "cpm": _ratio(spend * Decimal("1000"), impressions, "0.01"),
+        "cpc": _ratio(spend, clicks, "0.01"),
+        "conversion_rate": _ratio(orders, clicks),
+        "cpa": _ratio(spend, orders, "0.01"),
+        "average_order_value": _ratio(revenue, orders, "0.01"),
+    }
+
+
 @router.get("/plans")
 def get_plan_business_analytics(
     account_id: int | None = None,
@@ -64,11 +84,17 @@ def get_plan_business_analytics(
             "running_plan_count": 0,
             "total_spend": Decimal("0"),
             "total_revenue": Decimal("0"),
+            "impressions": 0,
+            "clicks": 0,
+            "conversion_orders": 0,
         })
         group["plan_count"] += 1
         group["running_plan_count"] += int(plan.status == "RUNNING")
         group["total_spend"] += spend
         group["total_revenue"] += revenue
+        group["impressions"] += int(plan.impressions or 0)
+        group["clicks"] += int(plan.clicks or 0)
+        group["conversion_orders"] += int(plan.conversion_orders or 0)
 
         plan_items.append({
             "id": plan.id,
@@ -81,7 +107,11 @@ def get_plan_business_analytics(
             "status": plan.status,
             "spend": spend,
             "revenue": revenue,
-            "roi": plan.roi,
+            "roi": _roi(revenue, spend),
+            **_ad_metrics(
+                spend, revenue, int(plan.impressions or 0),
+                int(plan.clicks or 0), int(plan.conversion_orders or 0),
+            ),
             "stat_window": plan.stat_window,
             "data_updated_at": updated_at,
             "data_age_minutes": age_minutes,
@@ -95,6 +125,10 @@ def get_plan_business_analytics(
     total_running = 0
     for group in account_groups.values():
         group["overall_roi"] = _roi(group["total_revenue"], group["total_spend"])
+        group.update(_ad_metrics(
+            group["total_spend"], group["total_revenue"],
+            group["impressions"], group["clicks"], group["conversion_orders"],
+        ))
         total_spend += group["total_spend"]
         total_revenue += group["total_revenue"]
         total_plans += group["plan_count"]
@@ -111,6 +145,12 @@ def get_plan_business_analytics(
             "total_spend": total_spend,
             "total_revenue": total_revenue,
             "overall_roi": _roi(total_revenue, total_spend),
+            **_ad_metrics(
+                total_spend, total_revenue,
+                sum(item["impressions"] for item in account_items),
+                sum(item["clicks"] for item in account_items),
+                sum(item["conversion_orders"] for item in account_items),
+            ),
         },
         "accounts": account_items,
         "plans": plan_items,
@@ -189,7 +229,12 @@ def get_metric_snapshots(
             "stat_window": snapshot.stat_window,
             "spend": snapshot.spend,
             "revenue": snapshot.revenue,
-            "roi": snapshot.roi,
+            "roi": _roi(Decimal(snapshot.revenue or 0), Decimal(snapshot.spend or 0)),
+            **_ad_metrics(
+                Decimal(snapshot.spend or 0), Decimal(snapshot.revenue or 0),
+                int(snapshot.impressions or 0), int(snapshot.clicks or 0),
+                int(snapshot.conversion_orders or 0),
+            ),
             "source_updated_at": snapshot.source_updated_at,
             "captured_at": snapshot.captured_at,
             "capture_bucket": snapshot.capture_bucket,
@@ -262,7 +307,9 @@ def get_product_business_analytics(
             "summary": {
                 "product_count": 0, "products_with_cost": 0,
                 "total_spend": Decimal("0"), "total_revenue": Decimal("0"),
-                "overall_roi": None,
+                "overall_roi": None, "impressions": 0, "clicks": 0,
+                "conversion_orders": 0, "ctr": None, "cpm": None, "cpc": None,
+                "conversion_rate": None, "cpa": None, "average_order_value": None,
             },
             "items": [],
             "read_only": True,
@@ -303,6 +350,9 @@ def get_product_business_analytics(
             func.count(AdPlan.id),
             func.sum(AdPlan.spend),
             func.sum(AdPlan.revenue),
+            func.sum(AdPlan.impressions),
+            func.sum(AdPlan.clicks),
+            func.sum(AdPlan.conversion_orders),
             func.max(AdPlan.is_mock),
         )
         .where(AdPlan.product_id.in_(product_ids), AdPlan.is_mock.is_(is_mock))
@@ -313,11 +363,14 @@ def get_product_business_analytics(
     if status:
         plan_query = plan_query.where(AdPlan.status == status)
     plan_metrics = {}
-    for product_id, count, spend, revenue, has_mock in db.execute(plan_query).all():
+    for product_id, count, spend, revenue, impressions, clicks, orders, has_mock in db.execute(plan_query).all():
         plan_metrics[product_id] = {
             "plan_count": count or 0,
             "spend": Decimal(spend or 0),
             "revenue": Decimal(revenue or 0),
+            "impressions": int(impressions or 0),
+            "clicks": int(clicks or 0),
+            "conversion_orders": int(orders or 0),
             "has_mock_data": bool(has_mock),
         }
 
@@ -343,7 +396,8 @@ def get_product_business_analytics(
     for product in products:
         metrics = plan_metrics.get(product.id, {
             "plan_count": 0, "spend": Decimal("0"),
-            "revenue": Decimal("0"), "has_mock_data": False,
+            "revenue": Decimal("0"), "impressions": 0, "clicks": 0,
+            "conversion_orders": 0, "has_mock_data": False,
         })
         cost = current_costs.get(product.id)
         if cost:
@@ -371,6 +425,10 @@ def get_product_business_analytics(
             "spend": metrics["spend"],
             "revenue": metrics["revenue"],
             "roi": _roi(metrics["revenue"], metrics["spend"]),
+            **_ad_metrics(
+                metrics["spend"], metrics["revenue"], metrics["impressions"],
+                metrics["clicks"], metrics["conversion_orders"],
+            ),
             "has_mock_data": metrics["has_mock_data"],
             "cost_version": cost.version if cost else None,
             "purchase_cost": cost.purchase_cost if cost else None,
@@ -392,6 +450,12 @@ def get_product_business_analytics(
             "total_spend": total_spend,
             "total_revenue": total_revenue,
             "overall_roi": _roi(total_revenue, total_spend),
+            **_ad_metrics(
+                total_spend, total_revenue,
+                sum(item["impressions"] for item in items),
+                sum(item["clicks"] for item in items),
+                sum(item["conversion_orders"] for item in items),
+            ),
         },
         "items": items,
         "read_only": True,
