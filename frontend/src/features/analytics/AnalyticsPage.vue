@@ -19,6 +19,7 @@ const productAnalyticsData = ref<ProductAnalyticsData | null>(null)
 const planProductSelection = ref<Record<number, number | null>>({})
 const analyticsAccountFilter = ref<number | null>(null)
 const analyticsStatusFilter = ref('ALL')
+const analyticsIsMock = ref(true)
 const snapshotLoading = ref(false)
 const snapshotData = ref<MetricSnapshotData | null>(null)
 const snapshotPlanFilter = ref<number | null>(null)
@@ -36,7 +37,7 @@ type SnapshotTooltipParam = {
 async function loadAnalytics() {
   analyticsLoading.value = true
   try {
-    const filters = { account_id: analyticsAccountFilter.value ?? undefined }
+    const filters = { account_id: analyticsAccountFilter.value ?? undefined, is_mock: analyticsIsMock.value }
     const [planData, productData] = await Promise.all([
       getPlanAnalytics({ ...filters, status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value }),
       getProductAnalytics({ ...filters, status: analyticsStatusFilter.value === 'ALL' ? undefined : analyticsStatusFilter.value }),
@@ -126,6 +127,7 @@ async function loadSnapshotTrend() {
       start_at: startAt.toISOString(),
       end_at: endAt.toISOString(),
       limit: 2000,
+      is_mock: analyticsIsMock.value,
     })
     await nextTick()
     renderSnapshotChart()
@@ -161,8 +163,9 @@ onBeforeUnmount(() => {
   <section v-if="props.active" id="analytics" class="content-section analytics-section">
     <div class="section-heading"><div><div class="eyebrow">BUSINESS PERFORMANCE</div><h2>计划经营分析</h2><p>按当前统计窗口汇总账户与计划表现，并查看历史指标快照趋势；仅分析，不修改投放数据。</p></div><el-button :loading="analyticsLoading" @click="loadAnalytics">刷新分析</el-button></div>
     <div class="filter-bar">
+      <el-segmented v-model="analyticsIsMock" :options="[{ label: 'Mock 沙箱', value: true }, { label: '真实平台', value: false }]" />
       <el-select v-model="analyticsAccountFilter" clearable placeholder="全部账户" class="filter-select">
-        <el-option v-for="account in props.accounts" :key="account.id" :label="account.account_name" :value="account.id" />
+        <el-option v-for="account in props.accounts.filter(item => item.is_mock === analyticsIsMock)" :key="account.id" :label="account.account_name" :value="account.id" />
       </el-select>
       <el-segmented v-model="analyticsStatusFilter" :options="[{label:'全部状态',value:'ALL'},{label:'投放中',value:'RUNNING'},{label:'已暂停',value:'PAUSED'}]" />
       <el-button type="primary" @click="loadAnalytics">应用筛选</el-button>
@@ -177,7 +180,7 @@ onBeforeUnmount(() => {
           <article><span>总成交金额</span><strong>¥{{ money(analyticsData.summary.total_revenue) }}</strong></article>
           <article><span>整体 ROI</span><strong>{{ analyticsData.summary.overall_roi == null ? '—' : roiText(analyticsData.summary.overall_roi) }}</strong></article>
         </div>
-        <div class="analytics-note">统计口径：当前存储统计窗口 · 数据新鲜度标记阈值 {{ analyticsData.freshness_threshold_minutes }} 分钟 · 整体 ROI = 总成交金额 ÷ 总消耗。过期数据会单独标记。</div>
+        <div class="analytics-note">数据来源：{{ analyticsIsMock ? 'Mock 沙箱' : '真实平台' }} · 统计口径：当前存储统计窗口 · 数据新鲜度标记阈值 {{ analyticsData.freshness_threshold_minutes }} 分钟 · 整体 ROI = 总成交金额 ÷ 总消耗。过期数据会单独标记。</div>
         <div class="analytics-subheading"><h3>账户汇总</h3><span>{{ analyticsData.accounts.length }} 个账户</span></div>
         <div class="analytics-account-grid">
           <article v-for="account in analyticsData.accounts" :key="account.account_id" class="analytics-account-card">
@@ -262,7 +265,7 @@ onBeforeUnmount(() => {
           <div ref="snapshotChartRef" class="snapshot-chart" v-show="!!snapshotData?.items.length"></div>
           <div v-if="!snapshotData?.items.length" class="empty-panel">暂无历史快照。定时采集任务每 30 分钟运行一次，首次采集后趋势图才会出现数据。</div>
         </div>
-        <div class="analytics-note">口径说明：消耗、成交金额和 ROI 展示各采集时点的统计窗口累计值，不代表所选时间段的新增量。统计窗口变化、累计值回落、源数据过期或时间倒退会标记为质量异常，不据此计算负向增量。当前数据为 Mock。</div>
+        <div class="analytics-note">数据来源：{{ analyticsIsMock ? 'Mock 沙箱' : '真实平台' }}。口径说明：消耗、成交金额和 ROI 展示各采集时点的统计窗口累计值，不代表所选时间段的新增量。统计窗口变化、累计值回落、源数据过期或时间倒退会标记为质量异常，不据此计算负向增量。当前数据为 Mock。</div>
       </template>
       <div v-else class="empty-panel">点击“刷新分析”读取当前经营数据。</div>
     </div>
