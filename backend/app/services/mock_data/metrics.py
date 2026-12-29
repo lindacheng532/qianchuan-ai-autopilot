@@ -29,11 +29,11 @@ def apply_mock_funnel_metrics(plan: AdPlan) -> None:
     seed = sum(ord(char) for char in plan.plan_id)
     impressions_per_yuan = 110 + seed % 51
     ctr = Decimal(20 + seed % 20) / Decimal("1000")
-    order_cost = Decimal(8 + seed % 5)
+    conversion_rate = Decimal(30 + seed % 31) / Decimal("1000")
 
     impressions = int((spend * impressions_per_yuan).to_integral_value(rounding=ROUND_HALF_UP))
     clicks = int((Decimal(impressions) * ctr).to_integral_value(rounding=ROUND_HALF_UP))
-    orders = int(spend // order_cost)
+    orders = int((Decimal(clicks) * conversion_rate).to_integral_value(rounding=ROUND_HALF_UP))
     clicks = max(clicks, orders)
     impressions = max(impressions, clicks)
 
