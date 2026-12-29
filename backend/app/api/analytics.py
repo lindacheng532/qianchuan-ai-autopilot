@@ -254,7 +254,6 @@ def get_product_business_analytics(
         ).where(
             AccountProduct.account_id == account_id,
             AccountProduct.status == "ACTIVE",
-            AdvertiserAccount.is_mock.is_(is_mock),
         )
     products = list(db.scalars(products_query).all())
     product_ids = [product.id for product in products]
@@ -328,6 +327,7 @@ def get_product_business_analytics(
         .where(
             AccountProduct.product_id.in_(product_ids),
             AccountProduct.status == "ACTIVE",
+            AdvertiserAccount.is_mock.is_(is_mock),
         )
     )
     if account_id is not None:
