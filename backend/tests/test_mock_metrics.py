@@ -47,6 +47,8 @@ def test_refresh_advances_only_running_mock_plan_metrics(db_session, plan, accou
         "plans_refreshed": 2,
         "running_plans_advanced": 1,
         "recent_plans_skipped": 0,
+        "budget_limited_plans": 0,
+        "budget_exhausted_plans": 0,
     }
     assert plan.spend == Decimal("201.00")
     assert plan.revenue == Decimal("201.50")
@@ -92,3 +94,28 @@ def test_refresh_skips_recent_mock_source_data(db_session, plan):
     assert result["recent_plans_skipped"] == 1
     assert plan.spend == original_spend
     assert plan.data_updated_at == now - timedelta(minutes=5)
+
+
+
+def test_refresh_caps_spend_at_daily_budget_and_scales_revenue(db_session, plan):
+    now = datetime(2026, 12, 26, 10, 0, 0)
+    plan.spend = Decimal("200.00")
+    plan.revenue = Decimal("200.00")
+    plan.daily_budget = Decimal("200.50")
+    plan.data_updated_at = now - timedelta(minutes=11)
+
+    first = refresh_mock_plan_metrics(db_session, refreshed_at=now)
+    db_session.refresh(plan)
+
+    assert plan.spend == Decimal("200.50")
+    assert plan.revenue == Decimal("200.75")
+    assert first["budget_limited_plans"] == 1
+    assert first["budget_exhausted_plans"] == 0
+
+    second = refresh_mock_plan_metrics(db_session, refreshed_at=now + timedelta(minutes=10))
+    db_session.refresh(plan)
+
+    assert plan.spend == Decimal("200.50")
+    assert plan.revenue == Decimal("200.75")
+    assert second["budget_limited_plans"] == 1
+    assert second["budget_exhausted_plans"] == 1
