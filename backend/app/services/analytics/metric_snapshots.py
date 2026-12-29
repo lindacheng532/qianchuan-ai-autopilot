@@ -64,11 +64,18 @@ def collect_metric_snapshots(
         )
         spend = Decimal(plan.spend or 0)
         revenue = Decimal(plan.revenue or 0)
+        impressions = int(plan.impressions or 0)
+        clicks = int(plan.clicks or 0)
+        conversion_orders = int(plan.conversion_orders or 0)
         if previous is not None:
             if previous.stat_window != plan.stat_window:
                 flags.append("STAT_WINDOW_CHANGED")
             if previous.stat_window == plan.stat_window and (
-                spend < Decimal(previous.spend or 0) or revenue < Decimal(previous.revenue or 0)
+                spend < Decimal(previous.spend or 0)
+                or revenue < Decimal(previous.revenue or 0)
+                or impressions < int(previous.impressions or 0)
+                or clicks < int(previous.clicks or 0)
+                or conversion_orders < int(previous.conversion_orders or 0)
             ):
                 flags.append("COUNTER_RESET")
             if (
@@ -86,6 +93,9 @@ def collect_metric_snapshots(
             spend=spend,
             revenue=revenue,
             roi=Decimal(plan.roi or 0),
+            impressions=impressions,
+            clicks=clicks,
+            conversion_orders=conversion_orders,
             source_updated_at=source_updated_at,
             captured_at=now,
             capture_bucket=bucket,
