@@ -131,6 +131,7 @@ function renderSnapshotTrafficChart() {
     const valid = item.quality_status === 'OK'
       && previous.quality_status === 'OK'
       && item.stat_window === previous.stat_window
+      && utcTimestamp(item.captured_at) - utcTimestamp(previous.captured_at) <= 45 * 60 * 1000
       && item.impressions >= previous.impressions
       && item.clicks >= previous.clicks
       && item.conversion_orders >= previous.conversion_orders
