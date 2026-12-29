@@ -80,8 +80,8 @@ def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)
         raise HTTPException(status_code=404, detail="规则不存在")
     if payload.roi_operator not in {"LT", "LTE", "GT", "GTE"}:
         raise HTTPException(status_code=422, detail="roi_operator 仅支持 LT/LTE/GT/GTE")
-    if payload.action_type != "PAUSE":
-        raise HTTPException(status_code=422, detail="当前版本仅支持 PAUSE 动作")
+    if payload.action_type not in {"PAUSE", "REDUCE_BUDGET"}:
+        raise HTTPException(status_code=422, detail="action_type 仅支持 PAUSE 或 REDUCE_BUDGET")
     _validate_execution_mode(payload.is_mock, payload.auto_execute)
     values = _normalize_scope(payload)
     _validate_scope(db, values["account_ids"], values["ad_plan_ids"], values["is_mock"])
