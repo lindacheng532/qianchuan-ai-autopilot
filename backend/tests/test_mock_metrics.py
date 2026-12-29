@@ -54,6 +54,7 @@ def test_refresh_advances_only_running_mock_plan_metrics(db_session, plan, accou
     assert plan.revenue == Decimal("201.50")
     assert plan.roi == Decimal("1.0025")
     assert plan.data_updated_at == now
+    assert plan.impressions > plan.clicks >= plan.conversion_orders >= 0
 
     assert paused.spend == Decimal("50.00")
     assert paused.revenue == Decimal("80.00")
@@ -79,6 +80,7 @@ def test_refresh_is_idempotent_within_ten_minute_interval(db_session, plan):
     assert second["recent_plans_skipped"] == 1
     assert plan.spend == original_spend + Decimal("1.00")
     assert plan.revenue == original_revenue + Decimal("1.50")
+    assert plan.impressions > plan.clicks >= plan.conversion_orders >= 0
     assert plan.data_updated_at == now
 
 
@@ -119,3 +121,24 @@ def test_refresh_caps_spend_at_daily_budget_and_scales_revenue(db_session, plan)
     assert plan.revenue == Decimal("200.75")
     assert second["budget_limited_plans"] == 1
     assert second["budget_exhausted_plans"] == 1
+
+
+
+def test_mock_funnel_metrics_are_stable_and_scale_with_spend(db_session, plan):
+    from app.services.mock_metrics import apply_mock_funnel_metrics
+
+    plan.spend = Decimal("100.00")
+    apply_mock_funnel_metrics(plan)
+    first = (plan.impressions, plan.clicks, plan.conversion_orders)
+
+    apply_mock_funnel_metrics(plan)
+    second = (plan.impressions, plan.clicks, plan.conversion_orders)
+
+    assert first == second
+    assert plan.impressions > plan.clicks >= plan.conversion_orders > 0
+
+    plan.spend = Decimal("200.00")
+    apply_mock_funnel_metrics(plan)
+    assert plan.impressions > first[0]
+    assert plan.clicks > first[1]
+    assert plan.conversion_orders >= first[2]
