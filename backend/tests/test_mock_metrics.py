@@ -164,7 +164,7 @@ def test_mock_traffic_is_higher_during_simulated_peak_hours(db_session, plan):
         revenue=Decimal("0.00"),
         is_mock=True,
     )
-    apply_mock_funnel_increment(daytime, Decimal("1.00"), datetime(2026, 12, 26, 12, 0))
-    apply_mock_funnel_increment(nighttime, Decimal("1.00"), datetime(2026, 12, 26, 3, 0))
+    apply_mock_funnel_increment(daytime, Decimal("1.00"), datetime(2026, 12, 26, 4, 0))
+    apply_mock_funnel_increment(nighttime, Decimal("1.00"), datetime(2026, 12, 25, 19, 0))
 
     assert daytime.impressions > nighttime.impressions
