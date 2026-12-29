@@ -13,6 +13,7 @@ class RuleCreate(BaseModel):
     action_type: str = "PAUSE"
     enabled: bool = True
     auto_execute: bool = False
+    is_mock: bool = True
     data_max_age_minutes: int = Field(default=30, ge=1, le=1440)
     cooldown_minutes: int = Field(default=60, ge=0, le=10080)
     priority: int = Field(default=100, ge=1, le=10000)
@@ -37,6 +38,7 @@ class RuleOut(BaseModel):
     action_type: str
     enabled: bool
     auto_execute: bool
+    is_mock: bool
     data_max_age_minutes: int
     cooldown_minutes: int
     priority: int
