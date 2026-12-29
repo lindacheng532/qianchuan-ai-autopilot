@@ -36,6 +36,8 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
 
     for plan in plans:
         for rule in rules:
+            if plan.is_mock != rule.is_mock:
+                continue
             if rule.account_ids and plan.account_id not in rule.account_ids:
                 continue
             if rule.ad_plan_ids and plan.id not in rule.ad_plan_ids:
