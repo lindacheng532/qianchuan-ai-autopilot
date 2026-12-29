@@ -83,6 +83,9 @@ def test_snapshot_marks_stat_window_and_source_time_regression(db_session, plan)
 def test_snapshot_query_filters_account_plan_and_time(db_session, account, plan):
     captured_at = utc_now().replace(second=0, microsecond=0)
     plan.data_updated_at = captured_at - timedelta(minutes=1)
+    plan.impressions = 10000
+    plan.clicks = 250
+    plan.conversion_orders = 10
     collect_metric_snapshots(db_session, captured_at=captured_at)
 
     result = get_metric_snapshots(
@@ -99,6 +102,11 @@ def test_snapshot_query_filters_account_plan_and_time(db_session, account, plan)
     assert result["metric_semantics"] == "RAW_CUMULATIVE_OBSERVATIONS"
     assert result["items"][0]["plan_id"] == plan.plan_id
     assert result["items"][0]["quality_status"] == "OK"
+    assert result["items"][0]["impressions"] == 10000
+    assert result["items"][0]["clicks"] == 250
+    assert result["items"][0]["conversion_orders"] == 10
+    assert result["items"][0]["ctr"] == Decimal("0.0250")
+    assert result["items"][0]["cpm"] == Decimal("20.00")
 
 
 def test_snapshot_query_returns_empty_result_for_unmatched_plan(db_session):
