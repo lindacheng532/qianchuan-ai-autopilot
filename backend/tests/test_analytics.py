@@ -305,3 +305,46 @@ def test_snapshot_query_defaults_to_mock_source(db_session, account, plan):
 
     assert [item["plan_id"] for item in mock_result["items"]] == [plan.plan_id]
     assert [item["plan_id"] for item in real_result["items"]] == [real_plan.plan_id]
+
+
+
+def test_plan_analytics_calculates_ctr_cpm_cpc_cvr_cpa_and_aov(db_session, plan):
+    plan.spend = Decimal("100.00")
+    plan.revenue = Decimal("300.00")
+    plan.impressions = 10000
+    plan.clicks = 250
+    plan.conversion_orders = 10
+
+    result = get_plan_business_analytics(db=db_session)
+    summary = result["summary"]
+    item = result["plans"][0]
+
+    assert summary["impressions"] == 10000
+    assert summary["clicks"] == 250
+    assert summary["conversion_orders"] == 10
+    assert summary["ctr"] == Decimal("0.0250")
+    assert summary["cpm"] == Decimal("10.00")
+    assert summary["cpc"] == Decimal("0.40")
+    assert summary["conversion_rate"] == Decimal("0.0400")
+    assert summary["cpa"] == Decimal("10.00")
+    assert summary["average_order_value"] == Decimal("30.00")
+    assert item["ctr"] == summary["ctr"]
+    assert item["cpm"] == summary["cpm"]
+
+
+def test_plan_analytics_returns_null_unit_metrics_for_zero_denominators(db_session, plan):
+    plan.spend = Decimal("0.00")
+    plan.revenue = Decimal("0.00")
+    plan.impressions = 0
+    plan.clicks = 0
+    plan.conversion_orders = 0
+
+    result = get_plan_business_analytics(db=db_session)
+    item = result["plans"][0]
+
+    assert item["ctr"] is None
+    assert item["cpm"] is None
+    assert item["cpc"] is None
+    assert item["conversion_rate"] is None
+    assert item["cpa"] is None
+    assert item["average_order_value"] is None
