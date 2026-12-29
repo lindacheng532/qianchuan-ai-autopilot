@@ -151,6 +151,9 @@ def test_mock_auto_execute_pauses_plan_and_writes_audit_log(db_session, plan, ru
     assert logs[0].result == "SUCCESS"
     assert logs[0].detail["is_mock"] is True
     assert logs[0].detail["new_status"] == "PAUSED"
+    assert logs[0].detail["effect_tracking"]["status"] == "PENDING"
+    assert logs[0].detail["effect_tracking"]["before"]["status"] == "RUNNING"
+    assert logs[0].detail["effect_tracking"]["after_action"]["status"] == "PAUSED"
 
 
 def test_real_rule_never_auto_pauses_real_plan(db_session, account):
@@ -218,6 +221,9 @@ def test_mock_auto_reduce_budget_and_write_audit_log(db_session, plan, rule):
     assert logs[0].detail["impressions"] == plan.impressions
     assert logs[0].detail["clicks"] == plan.clicks
     assert logs[0].detail["conversion_orders"] == plan.conversion_orders
+    assert logs[0].detail["effect_tracking"]["status"] == "PENDING"
+    assert logs[0].detail["effect_tracking"]["before"]["daily_budget"] == "500.00"
+    assert logs[0].detail["effect_tracking"]["after_action"]["daily_budget"] == "400.00"
 
 
 def test_mock_auto_reduce_budget_respects_minimum(db_session, plan, rule):
