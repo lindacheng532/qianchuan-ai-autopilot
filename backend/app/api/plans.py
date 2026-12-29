@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models import AccountProduct, AdPlan, Product, StoreProduct
 from app.schemas.plans import MockPlanUpdate, PlanOut, PlanProductLinkUpdate
+from app.services.mock_data.metrics import apply_mock_funnel_metrics
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 
@@ -85,6 +86,7 @@ def update_mock_plan_data(plan_id: str, payload: MockPlanUpdate, db: Session = D
     plan.spend = payload.spend
     plan.roi = payload.roi
     plan.revenue = (payload.spend * payload.roi).quantize(Decimal("0.01"))
+    apply_mock_funnel_metrics(plan)
     plan.data_updated_at = utc_now() - timedelta(minutes=payload.data_age_minutes)
     plan.status = payload.status
     db.commit()
