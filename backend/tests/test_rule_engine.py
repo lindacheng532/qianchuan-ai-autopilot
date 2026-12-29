@@ -238,8 +238,8 @@ def test_mock_auto_reduce_budget_respects_minimum(db_session, plan, rule):
     assert result["plans_budget_reduced"] == 1
     assert plan.daily_budget == Decimal("100.00")
     alert = db_session.scalars(select(AlertEvent)).one()
-    assert "达到最低值" in alert.message
-    assert "已执行 Mock 自动降预算" not in alert.message
+    assert "已执行 Mock 自动降预算" in alert.message
+    assert "¥120.00 → ¥100.00" in alert.message
 
 
 def test_mock_auto_reduce_budget_cooldown_prevents_repeated_decrease(db_session, plan, rule):
