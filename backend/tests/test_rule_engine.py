@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from app.models import AlertEvent
+from app.models import AlertEvent, OperationLog
 from app.services.rule_engine import evaluate_enabled_rules
 
 
@@ -133,3 +133,62 @@ def test_real_rule_only_evaluates_real_plan(db_session, account):
 
     assert result["plans_checked"] == 1
     assert result["alerts_created"] == 1
+
+
+
+def test_mock_auto_execute_pauses_plan_and_writes_audit_log(db_session, plan, rule):
+    rule.auto_execute = True
+
+    result = evaluate_enabled_rules(db_session)
+
+    logs = db_session.scalars(select(OperationLog)).all()
+    assert result["alerts_created"] == 1
+    assert result["plans_auto_paused"] == 1
+    assert result["execution_mode"] == "MOCK_AUTO_PAUSE"
+    assert plan.status == "PAUSED"
+    assert len(logs) == 1
+    assert logs[0].operation == "AUTO_PAUSE"
+    assert logs[0].result == "SUCCESS"
+    assert logs[0].detail["is_mock"] is True
+    assert logs[0].detail["new_status"] == "PAUSED"
+
+
+def test_real_rule_never_auto_pauses_real_plan(db_session, account):
+    from app.models import AdPlan, MonitorRule
+
+    account.is_mock = False
+    real_plan = AdPlan(
+        account_id=account.id,
+        plan_id="PLAN-REAL-AUTO-001",
+        plan_name="真实平台计划自动暂停隔离测试",
+        status="RUNNING",
+        spend=Decimal("300.00"),
+        revenue=Decimal("100.00"),
+        roi=Decimal("0.3333"),
+        stat_window="TODAY",
+        data_updated_at=utc_now(),
+        is_mock=False,
+    )
+    real_rule = MonitorRule(
+        name="真实规则禁止自动执行",
+        interval_minutes=10,
+        stat_window="TODAY",
+        min_spend=Decimal("100.00"),
+        roi_operator="LT",
+        roi_threshold=Decimal("1.5000"),
+        action_type="PAUSE",
+        enabled=True,
+        auto_execute=True,
+        is_mock=False,
+        data_max_age_minutes=30,
+        cooldown_minutes=60,
+        priority=10,
+    )
+    db_session.add_all([real_plan, real_rule])
+    db_session.flush()
+
+    result = evaluate_enabled_rules(db_session)
+
+    assert result["plans_auto_paused"] == 0
+    assert real_plan.status == "RUNNING"
+    assert db_session.scalars(select(OperationLog)).all() == []
