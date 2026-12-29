@@ -142,3 +142,29 @@ def test_mock_funnel_metrics_are_stable_and_scale_with_spend(db_session, plan):
     assert plan.impressions > first[0]
     assert plan.clicks > first[1]
     assert plan.conversion_orders >= first[2]
+
+
+
+def test_mock_traffic_is_higher_during_simulated_peak_hours(db_session, plan):
+    from app.services.mock_metrics import apply_mock_funnel_increment
+
+    daytime = AdPlan(
+        account_id=plan.account_id,
+        plan_id="PLAN-DAYTIME",
+        plan_name="白天流量",
+        spend=Decimal("0.00"),
+        revenue=Decimal("0.00"),
+        is_mock=True,
+    )
+    nighttime = AdPlan(
+        account_id=plan.account_id,
+        plan_id="PLAN-NIGHTTIME",
+        plan_name="夜间流量",
+        spend=Decimal("0.00"),
+        revenue=Decimal("0.00"),
+        is_mock=True,
+    )
+    apply_mock_funnel_increment(daytime, Decimal("1.00"), datetime(2026, 12, 26, 12, 0))
+    apply_mock_funnel_increment(nighttime, Decimal("1.00"), datetime(2026, 12, 26, 3, 0))
+
+    assert daytime.impressions > nighttime.impressions
