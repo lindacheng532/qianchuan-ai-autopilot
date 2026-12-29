@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, JSON, Numeric, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Integer, JSON, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -21,6 +21,9 @@ class MetricSnapshot(Base):
     spend: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     roi: Mapped[Decimal] = mapped_column(Numeric(10, 4))
+    impressions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    clicks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    conversion_orders: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     source_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     captured_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     capture_bucket: Mapped[datetime] = mapped_column(DateTime)
