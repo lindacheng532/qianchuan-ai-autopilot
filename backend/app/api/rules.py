@@ -17,6 +17,14 @@ def _validate_scope(db: Session, account_ids: list[int] | None, ad_plan_ids: lis
         missing = set(account_ids) - found
         if missing:
             raise HTTPException(status_code=422, detail=f"账户不存在：{sorted(missing)}")
+        source_mismatch = db.scalars(
+            select(AdvertiserAccount.id).where(
+                AdvertiserAccount.id.in_(account_ids),
+                AdvertiserAccount.is_mock.is_not(is_mock),
+            )
+        ).all()
+        if source_mismatch:
+            raise HTTPException(status_code=422, detail=f"所选账户的数据来源与规则不一致：{source_mismatch}")
     if ad_plan_ids:
         plans = db.scalars(select(AdPlan).where(AdPlan.id.in_(ad_plan_ids))).all()
         found_ids = {plan.id for plan in plans}
