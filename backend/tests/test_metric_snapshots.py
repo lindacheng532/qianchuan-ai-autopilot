@@ -11,6 +11,9 @@ def test_snapshot_collection_is_idempotent_per_30_minute_bucket(db_session, plan
     now = utc_now()
     captured_at = now.replace(minute=0 if now.minute < 30 else 30, second=0, microsecond=0)
     plan.data_updated_at = captured_at - timedelta(minutes=1)
+    plan.impressions = 12000
+    plan.clicks = 360
+    plan.conversion_orders = 18
     first = collect_metric_snapshots(db_session, captured_at=captured_at)
     second = collect_metric_snapshots(db_session, captured_at=captured_at + timedelta(minutes=12))
 
@@ -23,6 +26,10 @@ def test_snapshot_collection_is_idempotent_per_30_minute_bucket(db_session, plan
     assert second["snapshots_created"] == 0
     assert second["duplicates_skipped"] == 1
     assert db_session.query(MetricSnapshot).count() == 1
+    snapshot = db_session.query(MetricSnapshot).one()
+    assert snapshot.impressions == 12000
+    assert snapshot.clicks == 360
+    assert snapshot.conversion_orders == 18
 
 
 def test_snapshot_marks_stale_source_data(db_session, plan):
@@ -98,3 +105,24 @@ def test_snapshot_query_returns_empty_result_for_unmatched_plan(db_session):
     result = get_metric_snapshots(plan_id="NOT-FOUND", db=db_session)
     assert result["items"] == []
     assert result["total"] == 0
+
+
+
+def test_snapshot_marks_funnel_counter_reset(db_session, plan):
+    first_time = datetime(2026, 12, 26, 10, 0, 0)
+    plan.impressions = 5000
+    plan.clicks = 150
+    plan.conversion_orders = 8
+    plan.data_updated_at = first_time - timedelta(minutes=1)
+    collect_metric_snapshots(db_session, captured_at=first_time)
+
+    second_time = datetime(2026, 12, 26, 10, 30, 0)
+    plan.impressions = 100
+    plan.clicks = 3
+    plan.conversion_orders = 0
+    plan.data_updated_at = second_time - timedelta(minutes=1)
+    collect_metric_snapshots(db_session, captured_at=second_time)
+
+    latest = db_session.query(MetricSnapshot).order_by(MetricSnapshot.captured_at.desc()).first()
+    assert latest.quality_status == "WARNING"
+    assert "COUNTER_RESET" in latest.quality_flags
