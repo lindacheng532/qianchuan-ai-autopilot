@@ -108,7 +108,7 @@ async function saveMockData() {
         <el-table-column label="消耗" width="115" align="right"><template #default="scope">¥{{ money(scope.row.spend) }}</template></el-table-column>
         <el-table-column label="成交金额" width="120" align="right"><template #default="scope">¥{{ money(scope.row.revenue) }}</template></el-table-column>
         <el-table-column label="ROI" width="95" align="right">
-          <template #default="scope"><strong :class="{ 'roi-low': Number(scope.row.roi) < 1.5 && Number(scope.row.spend) >= 100 }">{{ roiText(scope.row.roi) }}</strong></template>
+          <template #default="scope"><strong :class="{ 'roi-low': Number(scope.row.roi) < 1.5 && Number(scope.row.spend) >= 100 }">{{ Number(scope.row.spend) > 0 ? roiText(scope.row.roi) : '—' }}</strong></template>
         </el-table-column>
         <el-table-column label="数据更新时间" min-width="155"><template #default="scope">{{ formatTime(scope.row.data_updated_at) }}</template></el-table-column>
         <el-table-column label="Mock 测试" width="115" fixed="right">
