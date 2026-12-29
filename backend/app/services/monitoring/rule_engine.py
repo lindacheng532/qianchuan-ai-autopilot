@@ -35,7 +35,7 @@ def _budget_action_in_cooldown(db: Session, account_id: int, plan_id: str, coold
             OperationLog.operation == "AUTO_BUDGET_DECREASE",
             OperationLog.result == "SUCCESS",
             OperationLog.created_at >= cutoff,
-        ).limit(1)
+        ).limit(1).with_for_update()
     ) is not None
 
 
@@ -165,7 +165,14 @@ def evaluate_enabled_rules(db: Session, rule_ids: list[int] | None = None) -> di
             }
         rule_query = rule_query.where(MonitorRule.id.in_(rule_ids))
     rules = db.scalars(rule_query.order_by(MonitorRule.priority.asc(), MonitorRule.id.asc())).all()
-    plans = db.scalars(select(AdPlan).where(AdPlan.status == "RUNNING")).all()
+    # Serialize rule evaluations on the affected plan rows. This prevents two
+    # independently locked rule tasks from changing one plan concurrently.
+    plans = db.scalars(
+        select(AdPlan)
+        .where(AdPlan.status == "RUNNING")
+        .order_by(AdPlan.id.asc())
+        .with_for_update()
+    ).all()
     checked = alerts_created = stale_data_skipped = 0
     plans_auto_paused = plans_budget_reduced = plans_auto_action_skipped = plans_auto_action_blocked = 0
     execution_modes: set[str] = set()
